@@ -71,10 +71,10 @@ Do not rename a folder or a variant that has orders. The stock count uses both n
 
 ```css
 :root {
-  --accent: #b3261e;
-  --paper: white;
+  --ink: #222;
+  --paper: #f4f4f4;
   --font: Georgia, serif;
-  --columns: 4;
+  --columns: 3;
 }
 ```
 

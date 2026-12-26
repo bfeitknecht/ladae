@@ -143,11 +143,9 @@ function showBag(message = "") {
       ? [element("label", {}, `${t.shipping} `, select)]
       : []),
     totals,
-    ...(message
-      ? [element("p", { className: "error", role: "alert" }, message)]
-      : []),
+    ...(message ? [element("p", { role: "alert" }, message)] : []),
     action,
-    element("p", { className: "hint" }, shop ? t.payHint : t.emailHint),
+    element("p", {}, shop ? t.payHint : t.emailHint),
   );
 }
 
@@ -216,13 +214,7 @@ function showItem(item: Item) {
   }
   const back = button("←", () => {}, t.previous);
   const forward = button("→", () => {}, t.next);
-  const controls = element(
-    "div",
-    { className: "slides" },
-    back,
-    position,
-    forward,
-  );
+  const controls = element("div", {}, back, position, forward);
   slide(0);
 
   const order: Node[] = [];
@@ -251,22 +243,24 @@ function showItem(item: Item) {
       location.hash = "#/bag";
     });
     add.className = "action";
-    const single = item.variants.length === 1 ? item.variants[0]! : undefined;
     add.disabled = soldOut(item);
-    add.textContent = add.disabled
-      ? t.soldOut
-      : single
-        ? `${t.add}, ${price(single.cents)}`
-        : t.add;
-    if (!single || single.name) order.push(select);
+    add.textContent = add.disabled ? t.soldOut : t.add;
+    if (item.variants[0]!.name) order.push(select);
     order.push(add);
   }
+  // Named variants show their prices in the list.
+  const [first] = item.variants;
+  const single = first && !first.name && price(first.cents);
   show(
     item.title,
-    image,
-    ...(count > 1 ? [controls] : []),
-    element("p", {}, item.description),
-    ...order,
+    element("figure", {}, image, ...(count > 1 ? [controls] : [])),
+    element(
+      "div",
+      {},
+      ...(item.description ? [element("p", {}, item.description)] : []),
+      ...(single ? [element("p", {}, single)] : []),
+      ...order,
+    ),
   );
 }
 
@@ -351,9 +345,6 @@ get("#close").ariaLabel = t.close;
 modal.onclose = () => {
   if (location.hash)
     history.pushState(null, "", location.pathname + location.search);
-};
-modal.onclick = (event) => {
-  if (event.target === modal) modal.close();
 };
 window.onhashchange = route;
 save();
