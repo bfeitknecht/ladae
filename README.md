@@ -1,76 +1,61 @@
 # chauf
 
-A static shop and portfolio for artists. Each site owns its text, images and
-prices. One Bun program builds all sites. The browser shows a grid of cutouts.
-Select a piece to see its name, description, photos and order options.
+Shops and portfolios for artists. The page is a grid of cutouts without names.
+Select a piece to see the name, the price and more photos. Buyers need no
+account.
 
-## Start a site
-
-Run these commands from chauf. Use a different folder for each site.
-
-```nu
-nix flake new -t . ../my-studio
-nix develop -c bun chauf.js build ../my-studio
+```mermaid
+flowchart LR
+  photos[photos] --> inbox[(inbox/)]
+  inbox -->|just inbox: previews| agent[you or an agent: sort, describe]
+  agent -->|folder + manifest.toml| inbox
+  inbox -->|just inbox: cut out, convert| items[(items/)]
+  items --> build[just build] --> page[static page]
+  page -->|orders = email| pages[GitHub Pages, Tangled Sites]
+  page -->|orders = shop| server[container: stock, orders, Stripe]
 ```
 
-Open `../my-studio/public/index.html`. Edit `site.toml` to set the studio
-name, email address, biography and categories. Replace the six examples in
-`items/`. Run the build again to preview changes. Omit the site path to
-build the demo in `template/`.
+## Start
 
-## Add a piece
-
-Create `inbox/blue-print/` in the site folder. Use lowercase letters, digits
-and single hyphens. Add `01-front.jpg`, `02-detail.jpg` and `manifest.toml`:
-
-```toml
-title = "Blue print"
-category = "Prints"
-description = "Signed screen print on cotton paper."
-cutout = true
-cents = 3500
-sizes = ["A4", "A3"]
+```sh
+just dev                              # the demo, http://127.0.0.1:4173
+just new irene-merz "Atelier Irène Merz"   # a site in sites/irene-merz
+just new ../irene-merz                # or next to chauf
+just dev irene-merz
 ```
 
-| Use                                      | Fields                                                       |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| Portfolio, for example Irène Merz's work | Omit `cents`, `sizes` and `enquiry`.                         |
-| One-off craft                            | Set `enquiry = true` for an email link.                      |
-| Shop, for example shop.0xbf.ch           | Set `cents` in CHF centimes. Optional sizes share one price. |
+Each site is a git repository of its own. chauf ignores `sites/`.
+In a site, edit `site.toml`, `pages/*.md` and `style.css`.
 
-The bag appears only if a piece has a price.
+## Choose how to sell
 
-```nu
-nix develop -c bun chauf.js import ../my-studio
-nix develop -c bun chauf.js build ../my-studio
+| `orders` in `site.toml` | Order                                                 | Hosting                      |
+| ----------------------- | ----------------------------------------------------- | ---------------------------- |
+| `"email"`               | A draft in the buyer's email app. You reply.          | Static: `just publish SITE`  |
+| `"shop"`                | Guest checkout with stock and payment (cards, TWINT). | Container: `just image SITE` |
+
+A piece without a price is a portfolio piece in both modes.
+
+## Develop
+
+```sh
+just          # list the commands
+just fmt      # format
+just check    # format, lint, types, tests, build: the same as CI
 ```
 
-ImageMagick converts JPEG, PNG, HEIC and WebP files to WebP. It strips
-metadata and limits the longest edge to 1800 pixels. Files sort by name.
-`cutout = true` runs rembg on the first photo only. The first run downloads
-Python packages with uv and the U²-Net small model. Photos stay local.
-Omit `cutout` for flat artwork or an existing transparent image.
+You need Nix. `direnv` or `nix develop` loads the tools.
 
-Review `items/blue-print/001.webp`. Replace it by hand if needed.
-Edit the copy of the manifest in `items/`. Import skips existing folders.
-Keep original photos in a private backup. Git ignores `inbox/` and `.cache/`.
+## Layout
 
-## Publish
-
-Commit `site.toml` and `items/` in each site repository. Build from a fresh
-checkout with Bun. Publish only `public/` to GitHub Pages or Tangled Pages.
-Paths are relative. A local rebuild can leave old images in `public/`.
-
-The bag lasts until reload. Order requests open the buyer's email app.
-The seller confirms stock, postage and payment. The site takes no payment.
-
-## Check
-
-```nu
-nix develop -c bun test
-nix develop -c eslint *.js web/shop.js
-nix develop -c prettier --check *.js web README.md
-nix develop -c ruff check cutout.py
-nix develop -c ruff format --check cutout.py
-nixfmt --check flake.nix
+```text
+src/        command line, build, photo pipeline, shop backend (Bun)
+web/        the page: HTML, CSS, browser script
+template/   the start of a new site, and the demo
+sites/      your sites (ignored by git)
 ```
+
+## Documentation
+
+- [docs/manual.md](docs/manual.md): photos, manifests, publishing, orders, Stripe
+- [docs/design.md](docs/design.md): decisions, limits, and the plan for login

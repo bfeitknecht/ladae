@@ -1,5 +1,10 @@
 title = "Bloom tee"
 category = "Clothing"
 description = "Heavy cotton jersey with a red flower print. Relaxed fit."
-sizes = ["S", "M", "L", "XL"]
 cents = 5200
+variants = [
+  { name = "S", stock = 4 },
+  { name = "M", stock = 8 },
+  { name = "L", stock = 8 },
+  { name = "XL", stock = 2 },
+]

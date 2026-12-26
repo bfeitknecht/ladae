@@ -1,5 +1,7 @@
 title = "Sonnenbad"
 category = "Prints"
 description = "Two-colour screen print on warm white paper. Signed edition of 30."
-cents = 4800
-sizes = ["A3", "A4"]
+variants = [
+  { name = "A4", cents = 4800, stock = 30 },
+  { name = "A3", cents = 7200, stock = 0 },
+]

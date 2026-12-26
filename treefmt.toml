@@ -1,0 +1,28 @@
+# One formatter per file type. `nix fmt`, `just fmt`, CI and Zed (format on
+# save, .zed/settings.json) all run treefmt with this file: the same output.
+# web/index.html holds {{placeholders}} that prettier would change.
+excludes = ["*.lock", "sites/*", "web/index.html"]
+
+[formatter.nix]
+command = "nixfmt"
+includes = ["*.nix"]
+
+[formatter.prettier]
+command = "prettier"
+options = ["--write"]
+includes = ["*.md", "*.css", "*.ts", "*.json", "*.yaml"]
+
+[formatter.taplo]
+command = "taplo"
+options = ["format"]
+includes = ["*.toml"]
+
+[formatter.ruff]
+command = "ruff"
+options = ["format", "--no-cache"]
+includes = ["*.py"]
+
+[formatter.just]
+command = "just"
+options = ["--fmt", "--justfile"]
+includes = ["justfile"]

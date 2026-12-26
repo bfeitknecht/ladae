@@ -1,0 +1,199 @@
+// Orders in one SQLite file. Stock is not a counter here: the manifest says how
+// many pieces exist, and every order that is not cancelled takes from them.
+import { Database } from "bun:sqlite";
+import type { Item, Shipping, Variant } from "./site";
+
+export type Status = "open" | "paid" | "sent" | "cancelled";
+export type Buyer = { name: string; email: string; address: string };
+export type Line = {
+  item: string;
+  variant: string;
+  title: string;
+  cents: number;
+  quantity: number;
+};
+export type Order = {
+  number: number;
+  id: string;
+  created: string;
+  status: Status;
+  session: string | null;
+  shipping: string;
+  shipping_cents: number;
+  name: string | null;
+  email: string | null;
+  address: string | null;
+  notified: number;
+  lines: Line[];
+};
+export type Pick = { item: Item; variant: Variant; quantity: number };
+
+export class SoldOut extends Error {
+  constructor(readonly titles: string[]) {
+    super("Sold out");
+  }
+}
+
+const label = (item: Item, variant: Variant) =>
+  variant.name ? `${item.title}, ${variant.name}` : item.title;
+
+export const total = (order: Order) =>
+  order.lines.reduce((sum, l) => sum + l.cents * l.quantity, 0) +
+  order.shipping_cents;
+
+export class Store {
+  private db: Database;
+
+  constructor(path: string) {
+    this.db = new Database(path, { create: true, strict: true });
+    this.db.run("PRAGMA journal_mode = WAL");
+    this.db.run("PRAGMA foreign_keys = ON");
+    this.db.run("PRAGMA busy_timeout = 5000");
+    this.db.run(`CREATE TABLE IF NOT EXISTS orders (
+      number INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+      status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'paid', 'sent', 'cancelled')),
+      session TEXT,
+      shipping TEXT NOT NULL,
+      shipping_cents INTEGER NOT NULL,
+      name TEXT,
+      email TEXT,
+      address TEXT,
+      notified INTEGER NOT NULL DEFAULT 0
+    ) STRICT`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS lines (
+      number INTEGER NOT NULL REFERENCES orders (number),
+      item TEXT NOT NULL,
+      variant TEXT NOT NULL,
+      title TEXT NOT NULL,
+      cents INTEGER NOT NULL,
+      quantity INTEGER NOT NULL,
+      PRIMARY KEY (number, item, variant)
+    ) STRICT`);
+  }
+
+  /** Pieces left, or undefined when the item has no limit. */
+  left(item: Item, variant: Variant): number | undefined {
+    if (variant.stock === undefined) return undefined;
+    const row = this.db
+      .query<{ taken: number }, [string, string]>(
+        `SELECT coalesce(sum(quantity), 0) AS taken
+         FROM lines JOIN orders USING (number)
+         WHERE item = ? AND variant = ? AND status != 'cancelled'`,
+      )
+      .get(item.id, variant.name);
+    return variant.stock - row!.taken;
+  }
+
+  /** Reserves the pieces, or throws SoldOut and changes nothing. */
+  create(picks: Pick[], shipping: Shipping): Order {
+    const id = crypto.randomUUID();
+    this.db
+      .transaction(() => {
+        const { number } = this.db
+          .query<{ number: number }, [string, string, number]>(
+            `INSERT INTO orders (id, shipping, shipping_cents)
+             VALUES (?, ?, ?) RETURNING number`,
+          )
+          .get(id, shipping.name, shipping.cents)!;
+        for (const { item, variant, quantity } of picks)
+          this.db
+            .query(
+              `INSERT INTO lines VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT DO UPDATE SET quantity = quantity + excluded.quantity`,
+            )
+            .run(
+              number,
+              item.id,
+              variant.name,
+              label(item, variant),
+              variant.cents,
+              quantity,
+            );
+        const over = picks.filter(
+          (p) => (this.left(p.item, p.variant) ?? 0) < 0,
+        );
+        if (over.length)
+          throw new SoldOut([
+            ...new Set(over.map((p) => label(p.item, p.variant))),
+          ]);
+      })
+      .immediate();
+    return this.get(id)!;
+  }
+
+  get(id: string): Order | null {
+    return this.load("WHERE id = ?", id)[0] ?? null;
+  }
+
+  byNumber(number: number): Order | null {
+    return this.load("WHERE number = ?", number)[0] ?? null;
+  }
+
+  list(): Order[] {
+    return this.load("ORDER BY number");
+  }
+
+  private load(where: string, ...values: (string | number)[]): Order[] {
+    return this.db
+      .query<Omit<Order, "lines">, (string | number)[]>(
+        `SELECT * FROM orders ${where}`,
+      )
+      .all(...values)
+      .map((order) => ({
+        ...order,
+        lines: this.db
+          .query<Line, [number]>(
+            `SELECT item, variant, title, cents, quantity
+             FROM lines WHERE number = ? ORDER BY rowid`,
+          )
+          .all(order.number),
+      }));
+  }
+
+  setSession(id: string, session: string) {
+    this.db
+      .query("UPDATE orders SET session = ? WHERE id = ?")
+      .run(session, id);
+  }
+
+  /** Moves an order on. Returns false when it is not in one of `from`. */
+  move(id: string, from: Status[], to: Status): boolean {
+    return (
+      this.db
+        .query(
+          `UPDATE orders SET status = ? WHERE id = ?
+           AND status IN (SELECT value FROM json_each(?))`,
+        )
+        .run(to, id, JSON.stringify(from)).changes > 0
+    );
+  }
+
+  pay(id: string, buyer: Buyer): boolean {
+    return (
+      this.db
+        .query(
+          `UPDATE orders SET status = 'paid', name = ?, email = ?, address = ?
+           WHERE id = ? AND status = 'open'`,
+        )
+        .run(buyer.name, buyer.email, buyer.address, id).changes > 0
+    );
+  }
+
+  setNotified(id: string) {
+    this.db.query("UPDATE orders SET notified = 1 WHERE id = ?").run(id);
+  }
+
+  /** Frees orders that a crash left without a payment page. */
+  recover() {
+    this.db.run(
+      "UPDATE orders SET status = 'cancelled' WHERE status = 'open' AND session IS NULL",
+    );
+  }
+
+  close() {
+    this.db.close();
+  }
+}

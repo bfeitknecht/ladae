@@ -1,3 +1,5 @@
-public/
-inbox/
 .cache/
+.env
+data/
+inbox/
+public/

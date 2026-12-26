@@ -1,4 +1,8 @@
-.direnv/
-public/
-inbox/
 .cache/
+.direnv/
+.env
+data/
+inbox/
+node_modules/
+public/
+sites/

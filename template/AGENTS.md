@@ -1,0 +1,40 @@
+# Artist site
+
+This site is built with [chauf](https://tangled.org/0xbf.ch/chauf). `site.toml`,
+`pages/`, `items/` and `style.css` are the whole source. Run the commands in the chauf
+folder. `SITE` is this folder: its name if it is in `chauf/sites/`, else its path.
+
+## Sort the inbox
+
+1. Run `just inbox SITE`. It prints each new photo, its date and a preview path.
+2. Open every preview. Group the photos that show the same piece. Close dates help.
+   Different colours or sizes of one design are one piece. When you are not sure, ask.
+3. For each piece, make `inbox/<slug>/`. Use `a-z`, `0-9` and single hyphens. Look in
+   `items/` first: the name must be new.
+4. Move the photos there. Name them in the order to show: `01-front.jpg`, `02-detail.jpg`.
+   The first photo shows the whole piece from the front, sharp, on a calm background.
+5. Write `inbox/<slug>/manifest.toml`:
+
+   ```toml
+   title = "Blue print"
+   category = "Prints"
+   description = "Signed screen print on cotton paper."
+   draft = true
+   ```
+
+6. Run `just inbox SITE` again. Open each new `items/<slug>/001.webp`. If the cutout is
+   wrong, delete `items/<slug>/`, set `cutout` in the inbox manifest and repeat.
+   Try `"isnet-general-use"`, or `false` for flat artwork.
+7. List the pieces with their open questions: price, sizes, edition, material.
+
+## Rules
+
+- Use only a category from `site.toml`. Ask before you add one.
+- Describe what you see. Never invent a price, size, material, edition or date.
+- Keep `draft = true` until the owner approves the piece.
+- Write in the language of `site.toml`, in the tone of the existing items.
+- Never delete an original photo. Git does not have a copy.
+- `cents` is CHF centimes. `stock` is the total number made, not the number left.
+- Sizes: `variants = [{ name = "M", cents = 5200, stock = 8 }]`.
+- `enquiry = true` shows an email link in place of a price.
+- Do not rename a folder in `items/` or a variant that was for sale.

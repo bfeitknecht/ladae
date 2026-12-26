@@ -1,4 +1,20 @@
 name = "atelier chauf"
+description = "Small editions of prints, objects and wearable art. Made in Zürich."
 email = "studio@example.com"
-about = "Small editions of prints, objects and wearable art. Made in Zürich."
+lang = "en"                                                                         # or "de"
 categories = ["Prints", "Objects", "Clothing"]
+
+# "email": a static site. The order is a draft in the buyer's email app.
+# "shop": a server with stock, guest checkout and payment. Needs url.
+orders = "email"
+# url = "https://shop.example.com"
+
+[[shipping]]
+name = "Switzerland"
+cents = 900
+countries = ["CH", "LI"]
+
+[[shipping]]
+name = "Pickup in Zürich"
+cents = 0
+countries = []

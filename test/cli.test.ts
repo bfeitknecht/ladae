@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { $ } from "bun";
+
+let temp: string;
+let site: string;
+const chauf = (...args: string[]) =>
+  $`bun ${import.meta.dir}/../src/cli.ts ${args}`.cwd(temp).quiet().nothrow();
+const files = (path: string) =>
+  Array.from(new Bun.Glob("**/*").scanSync({ cwd: path, dot: true })).sort();
+
+beforeEach(async () => {
+  temp = mkdtempSync(`${tmpdir()}/chauf-`);
+  site = `${temp}/my-shop`;
+  const made = await chauf("new", "./my-shop", 'Zoë "Z" $& Co');
+  expect(made.stderr.toString()).toBe("");
+});
+afterEach(() => rmSync(temp, { recursive: true }));
+
+function add(folder: string, manifest: string) {
+  mkdirSync(`${site}/${folder}`, { recursive: true });
+  writeFileSync(`${site}/${folder}/manifest.toml`, manifest);
+}
+
+test("new makes an empty site that builds", async () => {
+  expect(existsSync(`${site}/.git`)).toBe(true);
+  expect(files(`${site}/items`)).toEqual([]);
+  expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
+  expect(readFileSync(`${site}/public/index.html`, "utf8")).toContain(
+    "<title>Zoë &quot;Z&quot; $&amp; Co</title>",
+  );
+  expect((await chauf("new", "./my-shop")).exitCode).toBe(1);
+  expect((await chauf("new", "./My Shop")).exitCode).toBe(1);
+});
+
+test("inbox previews loose photos and imports sorted folders", async () => {
+  add("inbox/print", 'title = "Proof"\ncutout = false\n');
+  add("inbox/broken", 'titel = "Typo"\n');
+  await $`magick -size 30x20 xc:red ${site}/inbox/print/b.png`;
+  // A location in the photo must not reach the site.
+  await $`magick -size 20x30 xc:blue -set comment SECRET ${site}/inbox/print/a.jpg`;
+  await $`magick -size 20x30 xc:blue ${site}/inbox/IMG_1.jpg`;
+  const run = await chauf("inbox", "./my-shop");
+  expect(run.exitCode).toBe(1);
+  expect(run.stderr.toString()).toContain("broken");
+  expect(run.stdout.toString()).toContain("inbox/IMG_1.jpg");
+  expect(files(`${site}/.cache/inbox`)).toEqual(["IMG_1.jpg.jpg"]);
+  expect(files(`${site}/items`)).toEqual([
+    "print/001.webp",
+    "print/002.webp",
+    "print/manifest.toml",
+  ]);
+  const first = `${site}/items/print/001.webp`;
+  expect(await $`magick identify -format %w ${first}`.text()).toBe("20");
+  expect(readFileSync(first).includes("SECRET")).toBe(false);
+
+  // A second run keeps manual edits.
+  writeFileSync(
+    `${site}/items/print/manifest.toml`,
+    'title = "</script>Edited"\n',
+  );
+  rmSync(`${site}/inbox/broken`, { recursive: true });
+  expect((await chauf("inbox", "./my-shop")).exitCode).toBe(0);
+  expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
+  const html = readFileSync(`${site}/public/index.html`, "utf8");
+  expect(html).toContain("\\u003c/script>Edited");
+  expect(files(`${site}/public`)).toEqual([
+    ".nojekyll",
+    "index.html",
+    "items/print/001.webp",
+    "items/print/002.webp",
+    "items/print/small/001.webp",
+  ]);
+});
+
+test("build leaves drafts out and names a manifest error", async () => {
+  add("items/idea", 'title = "Idea"\ndraft = true\n');
+  expect((await chauf("build", "./my-shop")).stdout.toString()).toContain(
+    "Built 0 items",
+  );
+  for (const wrong of [
+    "cents = -1",
+    "cents = 1.5",
+    "stock = 1",
+    'category = "None"',
+    "cents = 100\nenquiry = true",
+    'variants = [{ name = "S" }]',
+    'cents = 1\nvariants = [{ name = "S" }, { name = "S" }]',
+  ]) {
+    add("items/idea", `title = "Idea"\n${wrong}\n`);
+    const run = await chauf("build", "./my-shop");
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr.toString()).toContain("idea/manifest.toml");
+  }
+});
+
+test("publish adds commits to the pages branch only", async () => {
+  await $`git init -q --bare ${temp}/remote.git`;
+  await $`git remote add origin ${temp}/remote.git`.cwd(site);
+  await $`git config user.name Test && git config user.email test@example.com`.cwd(
+    site,
+  );
+  const count = async () =>
+    Number(await $`git -C ${temp}/remote.git rev-list --count pages`.text());
+
+  const first = await chauf("publish", "./my-shop");
+  expect(first.stderr.toString()).toBe("");
+  expect(await count()).toBe(1);
+  expect(
+    (
+      await $`git -C ${temp}/remote.git ls-tree -r --name-only pages`.text()
+    ).split("\n"),
+  ).toEqual([".nojekyll", "index.html", ""]);
+  expect((await chauf("publish", "./my-shop")).stdout.toString()).toContain(
+    "up to date",
+  );
+  const config = `${site}/site.toml`;
+  writeFileSync(config, readFileSync(config, "utf8").replace("Small", "Tiny"));
+  await chauf("publish", "./my-shop");
+  expect(await count()).toBe(2);
+  // The index and the branch of the site stay as they were.
+  expect(await $`git diff --cached --name-only`.cwd(site).text()).toBe("");
+
+  rmSync(`${site}/.git`, { recursive: true });
+  expect((await chauf("publish", "./my-shop")).exitCode).toBe(1);
+});
