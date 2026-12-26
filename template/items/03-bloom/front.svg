@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+ <defs><linearGradient id="cotton"><stop stop-color="#191918"/><stop offset=".22" stop-color="#363634"/><stop offset=".29" stop-color="#1c1c1b"/><stop offset=".6" stop-color="#30302d"/><stop offset=".77" stop-color="#181817"/><stop offset="1" stop-color="#363635"/></linearGradient></defs>
+ <g transform="rotate(6 200 200)">
+ <path fill="url(#cotton)" d="M149 34Q200 46 251 34L330 65L394 165L322 206L305 172L310 361Q200 375 90 361L95 172L78 206L6 165L70 65Z"/>
+ <path fill="#111" stroke="#41413d" stroke-width="7" d="M149 34Q200 46 251 34C239 86 161 86 149 34Z"/>
+ <path stroke="#555" fill="none" d="M71 68l24 104m234-104-24 104M91 351q110 13 218 0M11 157l72 41m306-41-72 41"/>
+ <g transform="translate(200 184)" fill="#ff4b2f">
+ <ellipse id="petal" cy="-40" rx="22" ry="41"/>
+ <use href="#petal" transform="rotate(60)"/><use href="#petal" transform="rotate(120)"/><use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(240)"/><use href="#petal" transform="rotate(300)"/>
+ <circle r="22" fill="#292927"/></g></g>
+</svg>

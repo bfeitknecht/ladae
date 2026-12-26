@@ -1,0 +1,4 @@
+name = "atelier chauf"
+email = "studio@example.com"
+about = "Small editions of prints, objects and wearable art. Made in Zürich."
+categories = ["Prints", "Objects", "Clothing"]

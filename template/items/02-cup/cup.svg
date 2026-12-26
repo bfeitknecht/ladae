@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+ <defs>
+ <linearGradient id="clay"><stop stop-color="#9d9079"/><stop offset=".24" stop-color="#f8eed7"/><stop offset=".69" stop-color="#e7dbc2"/><stop offset="1" stop-color="#aa997d"/></linearGradient>
+ <linearGradient id="inside" x2=".2" y2="1"><stop stop-color="#756753"/><stop offset="1" stop-color="#ddcfb0"/></linearGradient>
+ <path id="cup" d="M36 109Q45 297 77 316Q162 353 268 315Q286 300 296 109Z"/>
+ <clipPath id="edge"><use href="#cup"/></clipPath>
+ </defs>
+ <path fill="none" stroke="#2036bd" stroke-width="34" d="M270 163C414 78 389 282 266 264"/>
+ <use href="#cup" fill="url(#clay)"/>
+ <path clip-path="url(#edge)" fill="none" stroke="#1b33bc" stroke-width="24" d="M29 134Q53 334 79 182T131 223T184 222T238 200T297 177"/>
+ <ellipse cx="166" cy="109" rx="127" ry="39" fill="url(#inside)" stroke="#eee3c9" stroke-width="8"/>
+ <path d="M60 156l9 64M80 100q43-20 110-17" fill="none" stroke="white" opacity=".5" stroke-width="6" stroke-linecap="round"/>
+</svg>
