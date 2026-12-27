@@ -15,10 +15,10 @@ _deps:
 new site name="": _deps
     @{{ chauf }} new "$1" "$2"
 
-# Preview with drafts and test payments: http://127.0.0.1:4173
+# Preview a site with drafts and test payments on http://127.0.0.1:4173
 [positional-arguments]
-dev site="template": _deps
-    @{{ chauf }} dev "$1"
+serve site="template": _deps
+    @{{ chauf }} serve "$1"
 
 # Show the new photos, and turn the sorted inbox folders into items
 [positional-arguments]
@@ -35,27 +35,32 @@ build site="template": _deps
 publish site: _deps
     @{{ chauf }} publish "$1"
 
-# Build the image of the shop backend. It is the same for all shops.
+# Build the image for the local architecture (smoke test before a release).
 image:
-    podman build -t chauf:dev .
+    docker buildx build --load -t chauf:dev .
 
-# Tag vX.Y.Z from package.json and push it. The mirror copies the tag, and GitHub publishes the image.
-release: check
+# Tag vX.Y.Z from package.json and push (the mirror's CI publishes the image). --check only validates.
+release *flags:
     #!/usr/bin/env bash
     set -euo pipefail
-    tag="v$(jq -r .version package.json)"
-    ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "release: $tag exists; raise the version in package.json" >&2; exit 1; }
-    [[ -z "$(git status --porcelain)" ]] || { echo "release: commit first" >&2; exit 1; }
+    version="$(jq -r .version package.json)"
+    tag="v${version}"
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release: package.json version '$version' is not X.Y.Z" >&2; exit 1; }
+    ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "release: tag $tag exists; bump package.json" >&2; exit 1; }
+    [[ -z "$(git status --porcelain)" ]] || { echo "release: working tree is not clean; commit first" >&2; exit 1; }
     git fetch -q origin
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse '@{u}')" ]] || { echo "release: push or pull first" >&2; exit 1; }
-    git tag -a "$tag" -m "Release $tag"
+    [[ "$(git rev-parse HEAD)" == "$(git rev-parse '@{u}')" ]] || { echo "release: HEAD differs from upstream; push or pull first" >&2; exit 1; }
+    just check
+    if [[ "{{ flags }}" == *--check* ]]; then echo "$tag is ready"; exit 0; fi
+    git tag -a "$tag" -m "Release $version"
     git push origin "$tag"
+    echo "release: pushed $tag; the mirror publishes ghcr.io/bfeitknecht/chauf"
 
 # Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
     treefmt {{ if flags == "--check" { "--ci" } else { flags } }}
 
-# Lint and check the types
+# Lint (oxlint, ruff) and check the types
 lint: _deps
     oxlint --deny-warnings src test web
     bun --bun ./node_modules/.bin/tsc
@@ -65,12 +70,12 @@ lint: _deps
 test: _deps
     bun test
 
-# Check the demo pages in Chromium: WCAG 2.2 AA, narrow screens, keyboard. Linux only: CI runs it too.
+# Check the demo pages in Chromium: WCAG 2.2 AA, narrow screens, keyboard (Linux only)
 a11y: _deps
     #!/usr/bin/env bash
     set -euo pipefail
     chromium="$(nix --extra-experimental-features "nix-command flakes" build --inputs-from . --no-link --print-out-paths nixpkgs#chromium | head -1)"
     CHROMIUM="$chromium/bin/chromium" bun test/a11y.ts
 
-# Format, lint, types, tests and build
+# What CI runs, except a11y: format check, lint, tests, build
 check: (fmt "--check") lint test build

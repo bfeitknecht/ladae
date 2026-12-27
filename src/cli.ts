@@ -8,7 +8,7 @@ import {
 import { basename, relative, resolve } from "node:path";
 import { $ } from "bun";
 import { build } from "./build";
-import { dev } from "./dev";
+import { preview } from "./preview";
 import { inbox } from "./inbox";
 import { publish } from "./publish";
 import { loadSite, slug } from "./site";
@@ -18,7 +18,7 @@ const usage = `chauf <command> <site>
 
   new <site> [name]            make a site from the template
   inbox <site>                 list new photos, turn sorted folders into items
-  dev <site>                   preview with drafts and test payments
+  serve <site>                 preview with drafts and test payments
   build <site>                 write the static site to <site>/public
   publish <site>               build and push to the pages branch
 
@@ -60,8 +60,8 @@ async function main([command, name, ...rest]: string[]) {
       return create(dir, rest[0] || basename(dir));
     case "inbox":
       return inbox(dir);
-    case "dev":
-      return dev(dir);
+    case "serve":
+      return preview(dir);
     case "build":
     case "publish": {
       const site = loadSite(dir);

@@ -11,7 +11,7 @@ import { testPayments } from "./payments";
 import { loadSite } from "./site";
 import { Store } from "./store";
 
-export function dev(dir: string) {
+export function preview(dir: string) {
   const root = `${dir}/.cache/preview`;
   const load = () => {
     const site = loadSite(dir, { drafts: true });

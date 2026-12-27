@@ -23,5 +23,5 @@ Never push to the GitHub mirror. It builds the backend image from a version tag.
 ## Finish
 
 - Run `just fmt`, then `just check a11y`. CI runs the same checks.
-- Use `just dev` for UI changes. Look at a wide and a narrow screen.
+- Use `just serve` for UI changes. Look at a wide and a narrow screen.
 - Test a cutout change on real photos and note the memory it needs.

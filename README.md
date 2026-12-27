@@ -20,10 +20,10 @@ flowchart LR
 ## Start
 
 ```sh
-just dev                              # the demo, http://127.0.0.1:4173
+just serve                              # the demo, http://127.0.0.1:4173
 just new irene-merz "Atelier Irène Merz"   # a site in sites/irene-merz
 just new ../irene-merz                # or next to chauf
-just dev irene-merz
+just serve irene-merz
 ```
 
 Each site is a git repository of its own. chauf ignores `sites/`.

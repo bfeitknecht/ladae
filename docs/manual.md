@@ -8,11 +8,11 @@
 2. Run `just inbox SITE`. It writes a small preview of each photo and shows the date.
 3. Make one folder per piece in `inbox/`. Move its photos there. Add `manifest.toml`.
 4. Run `just inbox SITE` again. It writes `items/<piece>/`.
-5. Run `just dev SITE` and look at the result.
+5. Run `just serve SITE` and look at the result.
 
 An agent can do steps 2 to 4. Open it in the site folder and say: "Sort the
 inbox." The rules for the agent are in the `AGENTS.md` of each site. It marks
-new pieces as `draft = true`. Drafts show only in `just dev`. Remove the line to
+new pieces as `draft = true`. Drafts show only in `just serve`. Remove the line to
 publish the piece.
 
 The photos sort by file name. The first one is the cutout in the grid. The others
@@ -146,7 +146,7 @@ flowchart LR
 ```
 
 In `site.toml`, set `url` (the address of the pages) and `api` (the address of the API).
-`just dev SITE` then runs the whole shop with fake payments: the orders are at `/admin`,
+`just serve SITE` then runs the whole shop with fake payments: the orders are at `/admin`,
 and the mails appear in the terminal.
 
 A buyer with an old page must load it again before the payment, so they always pay the
@@ -183,11 +183,11 @@ volume and secrets.
 
 What the server around it must do, with your shop as the example:
 
-| Address            | Port | Notes                                                                                                                                                                  |
-| ------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shop.0xbf.ch`     | 8080 | The pages                                                                                                                                                              |
-| `api.0xbf.ch/shop` | 8081 | Remove the prefix: the API must get `/stock`, not `/shop/stock`. Limit the rate of `/checkout`, see [design.md](design.md#limits).                                     |
-| A private address  | 8082 | Only after a login. The proxy must set `X-authentik-username` and drop this header from outside. Nothing else may reach this port, because the page trusts the header. |
+| Address            | Port | Notes                                                                                                                                                                                                                       |
+| ------------------ | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shop.0xbf.ch`     | 8080 | The pages                                                                                                                                                                                                                   |
+| `api.0xbf.ch/shop` | 8081 | Remove the prefix: the API must get `/stock`, not `/shop/stock`. Limit the rate of `/checkout`, see [design.md](design.md#limits).                                                                                          |
+| `chauf.internal`   | 8082 | The admin page: only from the LAN and Tailscale, and only after a login. The proxy must set `X-authentik-username` and drop this header from outside. Nothing else may reach this port, because the page trusts the header. |
 
 - Use HTTPS, one replica, and a volume on `/data`. `orders.sqlite` is the only copy of the
   orders. Back it up: `sqlite3 orders.sqlite ".backup orders-backup.sqlite"`.
