@@ -10,8 +10,8 @@ Never push to the GitHub mirror. It builds the backend image from a version tag.
 - A site for one client gets its look from its own `style.css`. Put only shared
   styles in `web/`.
 - The page must work from any sub-path without a server. Use relative addresses.
-- The backend image has no products. Put what it needs in `src/catalogue.ts`.
-- The site must stay useful when the backend is down.
+- The image has no products. Put what the API needs in `src/catalogue.ts`.
+- The pages must stay useful when the API is down.
 - The admin page (`src/admin.ts`) shows addresses. Keep it on its own port.
 - Never trust a price, a stock count or a payment status from the browser.
 - Put each visible text in `src/strings.ts`, in all languages. This includes labels for

@@ -12,8 +12,9 @@ flowchart LR
   agent -->|folder + manifest.toml| inbox
   inbox -->|just inbox: cut out, convert| items[(items/)]
   items --> build[just build] --> page[static pages, one set per language]
-  page -->|just publish| pages[GitHub Pages, Tangled Sites]
-  pages -->|catalogue.json| api[backend, if the shop has one: stock, orders, Stripe]
+  page -->|just publish| branch[(pages branch)]
+  branch --> static[GitHub Pages, Tangled Sites: order by email]
+  branch --> shop[chauf container: stock, payment, orders]
 ```
 
 ## Start
@@ -30,13 +31,13 @@ In a site, edit `site.toml`, `pages/*.md` and `style.css`.
 
 ## Choose how to sell
 
-| `api` in `site.toml` | Order                                        | Stock                 |
-| -------------------- | -------------------------------------------- | --------------------- |
-| Not set              | A draft in the buyer's email app. You reply. | You set it by hand    |
-| An address           | Guest checkout with payment (cards, TWINT).  | The backend counts it |
+| `api` in `site.toml` | Order                                        | Stock              | Hosting                       |
+| -------------------- | -------------------------------------------- | ------------------ | ----------------------------- |
+| Not set              | A draft in the buyer's email app. You reply. | You set it by hand | GitHub Pages or Tangled Sites |
+| An address           | Guest checkout with payment (cards, TWINT).  | The shop counts it | The chauf container           |
 
-Both are static sites: `just publish SITE`. The backend is one image for all shops
-(`just image`), with one container per shop.
+`just publish SITE` updates both. The container image is the same for all shops and has no
+products in it.
 
 A piece without a price is a portfolio piece in both cases.
 

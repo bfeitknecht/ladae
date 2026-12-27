@@ -91,7 +91,7 @@ variants = [
 
 `stock` is the total number ever made, not the number left. The shop subtracts its
 own orders. To restock 5 pieces, add 5. For a sale outside the shop, subtract.
-Without a backend nothing counts orders: set `stock = 0` when a piece is sold.
+Without the API nothing counts orders: set `stock = 0` when a piece is sold.
 
 Do not rename a folder or a variant that has orders. The stock count uses the folder and
 the variant name in the first language. For the same reason, keep the first language.
@@ -102,7 +102,7 @@ the variant name in the first language. For the same reason, keep the first lang
   example `pages/about.de.md`. `pages/legal.<lang>.md` goes in the footer. HTML in these
   files is not filtered.
 - `pages/legal.*.md` is a draft for a static site in Switzerland. Fill in the `[brackets]`.
-  Have it checked by a person who knows the law. A shop with a backend needs [more](#privacy).
+  Have it checked by a person who knows the law. A shop with payment needs [more](#privacy).
 - `style.css` in the site comes after the chauf styles. Start with the variables:
 
 ```css
@@ -114,7 +114,7 @@ the variant name in the first language. For the same reason, keep the first lang
 }
 ```
 
-## Publish a static site
+## Publish a site without payment
 
 1. Commit the site and add its `origin`.
 2. Run `just publish SITE`. It pushes the built page to the `pages` branch.
@@ -126,27 +126,31 @@ For your own domain on GitHub Pages, set `url` in `site.toml`. The build writes 
 
 ## Run a shop
 
-A shop is the same static site, plus a backend for stock, checkout and orders. The backend
-is one image for all shops. It has no products: it reads `catalogue.json` from the
-published site. So `just publish SITE` is enough for a new product or price.
+A shop is one container. It serves the pages, the API and the admin page. The image is the
+same for all shops and has no products: each minute, the container fetches the `pages`
+branch of the site repository. So `just publish SITE` is enough for a new product or price.
 
 ```mermaid
 flowchart LR
-  buyer[browser] -->|pages| site[static site]
-  buyer -->|stock, checkout| api[backend]
-  api -->|catalogue.json| site
+  publish[just publish] --> repo[(site repository, pages branch)]
+  repo -->|git, each minute| box
+  subgraph box[container]
+    pages[8080: pages]
+    api[8081: API]
+    admin[8082: admin page]
+  end
+  buyer[buyer] --> pages
+  buyer --> api
   buyer -->|payment| stripe[Stripe] -->|webhook| api
-  seller[seller] -->|login| admin[admin page of the backend]
+  seller[seller] -->|login| admin
 ```
 
-In `site.toml`, set `url` (the public address of the site) and `api` (the address of the
-backend). `just dev SITE` then runs the whole shop with fake payments: the orders are at
-`/admin`, and the mails appear in the terminal.
+In `site.toml`, set `url` (the address of the pages) and `api` (the address of the API).
+`just dev SITE` then runs the whole shop with fake payments: the orders are at `/admin`,
+and the mails appear in the terminal.
 
-The backend looks for a new catalogue every 5 minutes, and when a buyer has another version.
-GitHub Pages can keep an old file for about 10 minutes. A buyer with an old page must
-load it again before the payment. When the backend does not answer, the site offers the
-order by email.
+A buyer with an old page must load it again before the payment, so they always pay the
+price they see. When only the API is down, the pages offer the order by email.
 
 ### Stripe
 
@@ -158,34 +162,37 @@ order by email.
    `checkout.session.async_payment_failed`, `checkout.session.expired`.
 3. Do steps 1 and 2 in the Stripe test mode first. Buy something with a test card.
 
-### Backend
+### Container
 
 `just release` publishes the image as `ghcr.io/bfeitknecht/chauf`: it tags the version from
 `package.json`, the mirror copies the tag to GitHub, and GitHub builds the image for amd64 and
-arm64. `just image` builds it on your machine. Run one container per shop, with its own volume and secrets.
+arm64. `just image` builds it on your machine. Run one container per shop, with its own
+volume and secrets.
 
-| Variable                | Value                                                                      |
-| ----------------------- | -------------------------------------------------------------------------- |
-| `SITE_URL`              | The address of the static site, the same as `url`                          |
-| `STRIPE_SECRET_KEY`     | API key                                                                    |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook                                              |
-| `SMTP_URL`              | `smtps://user:password@host`, or `smtp://…:587` for STARTTLS               |
-| `MAIL_FROM`             | The sender address that the SMTP account allows. Replies go to the seller. |
-| `ADMIN_USER`            | The login name of the seller                                               |
-| `DATA_DIR`              | Folder of `orders.sqlite`. In the image: `/data`                           |
-| `HOST`, `PORT`          | In the image: `0.0.0.0`, `8080`. The admin page uses `PORT` + 1.           |
+| Variable                | Value                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `SITE_REPO`             | The git address of the site repository. The container must be able to read it without a login. |
+| `SITE_URL`              | The address of the pages, the same as `url`                                                    |
+| `STRIPE_SECRET_KEY`     | API key                                                                                        |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook                                                                  |
+| `SMTP_URL`              | `smtps://user:password@host`, or `smtp://…:587` for STARTTLS                                   |
+| `MAIL_FROM`             | The sender address that the SMTP account allows. Replies go to the seller.                     |
+| `ADMIN_USER`            | The login name of the seller                                                                   |
+| `DATA_DIR`              | In the image: `/data`                                                                          |
+| `HOST`, `PORT`          | In the image: `0.0.0.0`, `8080`. The API uses `PORT` + 1, the admin page `PORT` + 2.           |
 
-What the server around it must do:
+What the server around it must do, with your shop as the example:
 
-- **HTTPS and paths.** Send `<api>/*` to port 8080 without the prefix. For
-  `https://api.0xbf.ch/shop`, the backend must get `/stock`, not `/shop/stock`.
-- **Login.** Send `<api>/admin` to port 8081 without the prefix, and only after a login. The proxy must set
-  `X-authentik-username` and drop this header from outside. Nothing else may reach port
-  8081, because the page trusts this header.
-- **Rate limit** on `<api>/checkout`. See [design.md](design.md#limits).
-- **One replica**, with a volume on `/data`. It holds the only copy of the orders. Back it
-  up: `sqlite3 orders.sqlite ".backup orders-backup.sqlite"`.
-- **Outgoing connections** to Stripe, the SMTP server and the site. `/health` answers `ok`.
+| Address            | Port | Notes                                                                                                                                                                  |
+| ------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shop.0xbf.ch`     | 8080 | The pages                                                                                                                                                              |
+| `api.0xbf.ch/shop` | 8081 | Remove the prefix: the API must get `/stock`, not `/shop/stock`. Limit the rate of `/checkout`, see [design.md](design.md#limits).                                     |
+| A private address  | 8082 | Only after a login. The proxy must set `X-authentik-username` and drop this header from outside. Nothing else may reach this port, because the page trusts the header. |
+
+- Use HTTPS, one replica, and a volume on `/data`. `orders.sqlite` is the only copy of the
+  orders. Back it up: `sqlite3 orders.sqlite ".backup orders-backup.sqlite"`.
+- The container connects to the git server, Stripe and the SMTP server.
+- `/health` on ports 8080 and 8081 answers `ok`.
 
 ### Orders
 
@@ -195,7 +202,7 @@ not refund: do this in the Stripe dashboard.
 
 ### Privacy
 
-Add this to `pages/legal.*.md` of a shop with a backend, and have it checked:
+Add this to `pages/legal.*.md` of a shop with payment, and have it checked:
 
 - The order: name, address, email and pieces, stored on the server of [host, country].
 - The payment: [Stripe Payments Europe, Ltd., Ireland, check your contract] gets the data
@@ -203,4 +210,4 @@ Add this to `pages/legal.*.md` of a shop with a backend, and have it checked:
 - Mails go through [SMTP provider, country].
 - Orders stay for ten years as accounting records.
 
-If you run the backend for a client, agree in writing how you handle their data.
+If you run the shop of a client, agree in writing how you handle their data.

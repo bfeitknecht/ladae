@@ -1,10 +1,12 @@
-// The backend of one shop. It has no products: they come from SITE_URL.
+// One shop: the pages, the API and the admin page, each on its own port. The
+// image has no products. They come from the pages branch of SITE_REPO.
 import { mkdirSync } from "node:fs";
 import Stripe from "stripe";
 import { createAdmin } from "./admin";
 import { createApi } from "./api";
-import { Published } from "./catalogue";
+import { Checkout } from "./checkout";
 import { smtp } from "./mail";
+import { createPages } from "./pages";
 import { stripePayments } from "./payments";
 import { Store } from "./store";
 
@@ -15,6 +17,7 @@ function need(name: string): string {
   process.exit(1);
 }
 
+const repo = need("SITE_REPO");
 const site = need("SITE_URL").replace(/\/+$/, "");
 const client = new Stripe(need("STRIPE_SECRET_KEY"));
 const secret = need("STRIPE_WEBHOOK_SECRET");
@@ -25,12 +28,14 @@ const hostname = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? 8080);
 
 mkdirSync(data, { recursive: true });
-const published = new Published(site, `${data}/catalogue.json`);
-const catalogue = (version?: string) => published.get(version);
-await catalogue();
+const checkout = new Checkout(repo, data);
+await checkout.start();
+setInterval(() => void checkout.update(), 60_000);
+const catalogue = (version?: string) => checkout.catalogue(version);
 const store = new Store(`${data}/orders.sqlite`);
 store.recover();
 
+const pages = createPages(() => checkout.root, "public, max-age=3600");
 const api = createApi({
   catalogue,
   store,
@@ -40,11 +45,10 @@ const api = createApi({
   stripe: { client, secret },
 });
 const admin = createAdmin({ catalogue, store, send, user });
-const servers = [
-  Bun.serve({ hostname, port, fetch: api.fetch }),
-  Bun.serve({ hostname, port: port + 1, fetch: admin.fetch }),
-];
-console.log(`Shop of ${site}: API on ${port}, admin on ${port + 1}`);
+const servers = [pages, api, admin].map(({ fetch }, i) =>
+  Bun.serve({ hostname, port: port + i, fetch }),
+);
+console.log(`${site}: pages ${port}, API ${port + 1}, admin ${port + 2}`);
 
 // In a container this is process 1, which gets no default handler.
 for (const signal of ["SIGINT", "SIGTERM"] as const)

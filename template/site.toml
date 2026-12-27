@@ -16,7 +16,7 @@ categories = [
 # url = "https://shop.example.com"
 
 # Without api, the order is a draft in the buyer's email app. With api, buyers pay
-# online and the stock counts itself. This needs url and a running backend.
+# online and the stock counts itself. This needs url and the chauf container.
 # api = "https://api.example.com/shop"
 
 [[shipping]]

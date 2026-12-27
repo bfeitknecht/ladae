@@ -1,13 +1,12 @@
 // The local preview: the site, and for a shop the whole backend with fake
 // payments. It builds the site again on each page load.
-import { existsSync } from "node:fs";
-import { serveStatic } from "@hono/bun";
 import { Hono } from "hono";
 import { createAdmin } from "./admin";
 import { createApi } from "./api";
 import { build } from "./build";
 import { catalogue } from "./catalogue";
 import { printMail } from "./mail";
+import { createPages } from "./pages";
 import { testPayments } from "./payments";
 import { loadSite } from "./site";
 import { Store } from "./store";
@@ -33,12 +32,6 @@ export function dev(dir: string) {
     app.route("/admin", createAdmin(options));
   }
   app.get("*", async (c, next) => {
-    // Relative links need the last slash, as on GitHub Pages.
-    if (
-      /^(\/[a-z0-9-]+)+$/.test(c.req.path) &&
-      existsSync(`${root}${c.req.path}/index.html`)
-    )
-      return c.redirect(`${c.req.path}/`);
     if (c.req.path.endsWith("/"))
       try {
         last = last
@@ -52,9 +45,11 @@ export function dev(dir: string) {
         return c.text((error as Error).message, 500);
       }
     await next();
-    c.header("Cache-Control", "no-cache");
   });
-  app.get("*", serveStatic({ root }));
+  app.route(
+    "/",
+    createPages(() => root, "no-cache"),
+  );
 
   const server = Bun.serve({
     fetch: app.fetch,

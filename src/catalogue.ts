@@ -1,6 +1,5 @@
-// What the backend knows about a shop. `just publish` puts it on the site as
-// catalogue.json, and the backend reads it there. So the image has no products.
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// What the backend knows about a shop: catalogue.json in the built site. So the
+// image has no products.
 import { z } from "zod";
 import type { Site } from "./site";
 import { type Lang, languages } from "./strings";
@@ -53,48 +52,5 @@ export function catalogue({ config, views }: Site): Catalogue {
   return Schema.parse({ version, ...content });
 }
 
-/** The catalogue of the published site. It keeps the last good copy. */
-export class Published {
-  private current?: Catalogue;
-  private checked = 0;
-
-  constructor(
-    private site: string,
-    private file: string,
-  ) {
-    if (existsSync(file))
-      this.current = Schema.parse(JSON.parse(readFileSync(file, "utf8")));
-  }
-
-  /** `version` is the one that the buyer sees. */
-  async get(version?: string): Promise<Catalogue> {
-    const age = Date.now() - this.checked;
-    const other = version !== undefined && version !== this.current?.version;
-    // A wrong version from outside must not cause a request each time.
-    if (!this.current || age > 5 * 60_000 || (other && age > 5_000)) {
-      this.checked = Date.now();
-      try {
-        await this.load();
-      } catch (error) {
-        if (!this.current) throw error;
-        console.warn(`Old catalogue in use: ${(error as Error).message}`);
-      }
-    }
-    return this.current!;
-  }
-
-  private async load() {
-    const response = await fetch(`${this.site}/catalogue.json`, {
-      headers: { "Cache-Control": "no-cache" },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok)
-      throw Error(`${this.site}/catalogue.json: ${response.status}`);
-    const next = Schema.parse(await response.json());
-    if (next.version === this.current?.version) return;
-    this.current = next;
-    writeFileSync(`${this.file}.new`, JSON.stringify(next));
-    renameSync(`${this.file}.new`, this.file);
-    console.log(`Catalogue ${next.version}`);
-  }
-}
+export const parseCatalogue = (json: string): Catalogue =>
+  Schema.parse(JSON.parse(json));

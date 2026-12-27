@@ -1,4 +1,4 @@
-// The order API of a shop. The static site calls it from another address.
+// The order API of a shop. The pages call it from another address.
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";

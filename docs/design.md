@@ -2,12 +2,15 @@
 
 ## Decisions
 
-- **Every site is static.** `api` in `site.toml` adds a backend, which can run anywhere.
-  Without the backend, the pages, the prices and the order by email still work.
-- **One image, no products.** The backend reads the catalogue of the published site, so a new
-  product needs no new image. It keeps the last good copy on its volume.
-- **One container per shop.** Orders, secrets and accounts of two shops never mix, and a
-  shop can move to another server with one file.
+- **Every site is built the same way.** `just publish` pushes static pages to the `pages`
+  branch. Without `api` in `site.toml`, GitHub Pages or Tangled Sites serve them, and orders
+  come by email. With `api`, the chauf container serves them and takes the payment.
+- **One container per shop, one image for all.** Pages, API and admin page are in one
+  process. Orders and secrets of two shops never mix.
+- **No products in the image.** The container fetches the published site with git. Pages and
+  prices come from the same commit, so they always match. It keeps the last good copy.
+- **The API has its own address.** The pages are at `shop.0xbf.ch`, the API is at
+  `api.0xbf.ch/shop`. Other APIs can use other paths there, in any runtime.
 - **The buyer pays the price they see.** The browser sends the version of its catalogue. When
   the backend has another one, the buyer must load the page again.
 - **Real pages, one set per language.** Each piece has an address that people can share,

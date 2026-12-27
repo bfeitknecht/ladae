@@ -1,13 +1,16 @@
 // The shop backend with the real Stripe library and a fake Stripe server.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { $ } from "bun";
 import Stripe from "stripe";
 import type { Message } from "../src/mail";
+import { createPages } from "../src/pages";
 import { stripePayments } from "../src/payments";
 import { createAdmin } from "../src/admin";
 import { createApi } from "../src/api";
-import { type Catalogue, Published } from "../src/catalogue";
+import type { Catalogue } from "../src/catalogue";
+import { Checkout } from "../src/checkout";
 import { Store } from "../src/store";
 import type { Lang } from "../src/strings";
 
@@ -353,36 +356,51 @@ test("a buyer with an old page cannot order", async () => {
   expect(store.list()).toEqual([]);
 });
 
-test("reads the published catalogue and keeps the last good one", async () => {
-  let body: unknown = catalogue;
-  let hits = 0;
-  const host = Bun.serve({
-    port: 0,
-    fetch: () => (
-      hits++,
-      body ? Response.json(body) : new Response("", { status: 503 })
-    ),
-  });
-  const url = host.url.href.replace(/\/$/, "");
-  const file = `${root}/catalogue.json`;
-  try {
-    const published = new Published(url, file);
-    expect((await published.get()).version).toBe("v1");
-    // Wrong versions from outside do not cause more requests.
-    for (let i = 0; i < 5; i++) await published.get("other");
-    expect(hits).toBe(1);
-
-    body = { ...catalogue, version: "v2" };
-    expect((await new Published(url, file).get("v2")).version).toBe("v2");
-    // The site is down, or has a broken file: the shop goes on.
-    body = null;
-    expect((await new Published(url, file).get()).version).toBe("v2");
-    body = { version: "v3" };
-    expect((await new Published(url, file).get()).version).toBe("v2");
-    expect(new Published(url, `${root}/none.json`).get()).rejects.toThrow();
-  } finally {
-    await host.stop(true);
+test("serves what was published, and keeps the last good site", async () => {
+  const repo = `${root}/repo`;
+  const data = `${root}/data`;
+  await $`git init -q -b pages ${repo} && git -C ${repo} config user.name T && git -C ${repo} config user.email t@example.com`;
+  async function publish(
+    version: string,
+    json = JSON.stringify({ ...catalogue, version }),
+  ) {
+    writeFileSync(`${repo}/catalogue.json`, json);
+    await $`mkdir -p ${repo}/en/bag`;
+    writeFileSync(`${repo}/index.html`, `page ${version}`);
+    writeFileSync(`${repo}/en/bag/index.html`, "bag");
+    await $`git -C ${repo} add -A && git -C ${repo} commit -qm ${version}`;
   }
+  await publish("v1");
+  const checkout = new Checkout(repo, data);
+  await checkout.start();
+  const pages = createPages(() => checkout.root, "no-cache");
+  const page = async () => (await pages.request("/")).text();
+  expect(await page()).toBe("page v1");
+  expect((await pages.request("/en/bag")).headers.get("location")).toBe(
+    "/en/bag/",
+  );
+  expect((await pages.request("/%2e%2e/%2e%2e/orders.sqlite")).status).toBe(
+    404,
+  );
+  expect((await pages.request("/none")).status).toBe(404);
+
+  await publish("v2");
+  // Wrong versions from outside do not cause a fetch each time.
+  expect((await checkout.catalogue("v9")).version).toBe("v1");
+  await checkout.update();
+  expect((await checkout.catalogue()).version).toBe("v2");
+  expect(await page()).toBe("page v2");
+
+  await publish("v3", "broken");
+  await checkout.update();
+  expect(await page()).toBe("page v2");
+
+  // The git server is away during a restart.
+  rmSync(repo, { recursive: true });
+  const restarted = new Checkout(repo, data);
+  await restarted.start();
+  expect((await restarted.catalogue()).version).toBe("v2");
+  expect(new Checkout(repo, `${root}/new`).start()).rejects.toThrow();
 });
 
 test("the seller sends and cancels orders, and nobody else", async () => {
