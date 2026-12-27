@@ -2,6 +2,7 @@
 // many pieces exist, and every order that is not cancelled takes from them.
 import { Database } from "bun:sqlite";
 import type { Item, Shipping, Variant } from "./site";
+import type { Lang } from "./strings";
 
 export type Status = "open" | "paid" | "sent" | "cancelled";
 export type Buyer = { name: string; email: string; address: string };
@@ -17,6 +18,8 @@ export type Order = {
   id: string;
   created: string;
   status: Status;
+  /** The language of the buyer. */
+  lang: Lang;
   session: string | null;
   shipping: string;
   shipping_cents: number;
@@ -55,6 +58,7 @@ export class Store {
       created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
       status TEXT NOT NULL DEFAULT 'open'
         CHECK (status IN ('open', 'paid', 'sent', 'cancelled')),
+      lang TEXT NOT NULL,
       session TEXT,
       shipping TEXT NOT NULL,
       shipping_cents INTEGER NOT NULL,
@@ -83,21 +87,21 @@ export class Store {
          FROM lines JOIN orders USING (number)
          WHERE item = ? AND variant = ? AND status != 'cancelled'`,
       )
-      .get(item.id, variant.name);
+      .get(item.id, variant.id);
     return variant.stock - row!.taken;
   }
 
   /** Reserves the pieces, or throws SoldOut and changes nothing. */
-  create(picks: Pick[], shipping: Shipping): Order {
+  create(picks: Pick[], shipping: Shipping, lang: Lang): Order {
     const id = crypto.randomUUID();
     this.db
       .transaction(() => {
         const { number } = this.db
-          .query<{ number: number }, [string, string, number]>(
-            `INSERT INTO orders (id, shipping, shipping_cents)
-             VALUES (?, ?, ?) RETURNING number`,
+          .query<{ number: number }, [string, string, string, number]>(
+            `INSERT INTO orders (id, lang, shipping, shipping_cents)
+             VALUES (?, ?, ?, ?) RETURNING number`,
           )
-          .get(id, shipping.name, shipping.cents)!;
+          .get(id, lang, shipping.name, shipping.cents)!;
         for (const { item, variant, quantity } of picks)
           this.db
             .query(
@@ -107,7 +111,7 @@ export class Store {
             .run(
               number,
               item.id,
-              variant.name,
+              variant.id,
               label(item, variant),
               variant.cents,
               quantity,

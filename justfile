@@ -62,5 +62,12 @@ lint: _deps
 test: _deps
     bun test
 
-# Everything CI runs
+# Check the demo pages in Chromium: WCAG 2.2 AA, narrow screens, keyboard. Linux only: CI runs it too.
+a11y: _deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    chromium="$(nix --extra-experimental-features "nix-command flakes" build --inputs-from . --no-link --print-out-paths nixpkgs#chromium | head -1)"
+    CHROMIUM="$chromium/bin/chromium" bun test/a11y.ts
+
+# Format, lint, types, tests and build
 check: (fmt "--check") lint test build

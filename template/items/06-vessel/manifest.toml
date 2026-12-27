@@ -1,4 +1,7 @@
-title = "Fern"
-category = "Objects"
-description = "Coiled earthenware with a moss green glaze. Height 22 cm."
+title = { de = "Farn", en = "Fern" }
+category = "Objekte"
+description = { de = "Aufgebautes Steingut mit moosgrüner Glasur. Höhe 22 cm.", en = "Coiled earthenware with a moss green glaze. Height 22 cm." }
+alt = [
+  { de = "Bauchige grüne Vase mit zwei Henkeln", en = "Round green vase with two handles" },
+]
 enquiry = true

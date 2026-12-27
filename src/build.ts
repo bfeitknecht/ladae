@@ -1,16 +1,10 @@
-// Writes one static page plus images. The result works on any static host.
+// Writes static pages and images. The result works on any static host.
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
+import { render } from "./page";
 import type { Site } from "./site";
 
 const web = `${import.meta.dir}/../web`;
-const escape = (text: string) => Bun.escapeHTML(text);
-
-export type Data = Omit<Site, "dir" | "config"> &
-  Pick<
-    Site["config"],
-    "name" | "email" | "lang" | "categories" | "orders" | "shipping"
-  >;
 
 async function script(): Promise<string> {
   const result = await Bun.build({
@@ -33,55 +27,34 @@ async function small(site: Site, source: string, target: string) {
 }
 
 export async function build(site: Site, out: string) {
-  const { config, items, pages } = site;
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  for (const { id, images } of items) {
-    mkdirSync(`${out}/items/${id}/small`, { recursive: true });
-    for (const image of images)
-      copyFileSync(
-        `${site.dir}/items/${id}/${image}`,
-        `${out}/items/${id}/${image}`,
-      );
-    const first = images[0]!;
-    await small(
-      site,
-      `${site.dir}/items/${id}/${first}`,
-      `${out}/items/${id}/small/${first}`,
-    );
+  for (const { id, images } of site.views[0]!.items) {
+    const from = `${site.dir}/items/${id}`;
+    const to = `${out}/items/${id}`;
+    mkdirSync(`${to}/small`, { recursive: true });
+    for (const { file } of images)
+      copyFileSync(`${from}/${file}`, `${to}/${file}`);
+    const { file } = images[0]!;
+    await small(site, `${from}/${file}`, `${to}/small/${file}`);
   }
 
-  const { name, email, lang, categories, orders, shipping } = config;
-  const data: Data = {
-    name,
-    email,
-    lang,
-    categories,
-    orders,
-    shipping,
-    items,
-    pages,
-  };
   const own = Bun.file(`${site.dir}/style.css`);
-  const fill: Record<string, string> = {
-    lang,
-    name: escape(name),
-    description: escape(config.description),
-    // "</style" and "</script" must not end the element early.
-    style:
-      (await Bun.file(`${web}/style.css`).text()) +
-      ((await own.exists()) ? await own.text() : ""),
-    data: JSON.stringify(data).replaceAll("<", "\\u003c"),
-    script: await script(),
-  };
-  const html = (await Bun.file(`${web}/index.html`).text()).replace(
-    /\{\{(\w+)\}\}/g,
-    (_, key: string) => fill[key]!,
-  );
-  await Bun.write(`${out}/index.html`, html);
+  const style =
+    (await Bun.file(`${web}/style.css`).text()) +
+    ((await own.exists()) ? await own.text() : "");
+  const code = await script();
+  await Bun.write(`${out}/style.css`, style);
+  await Bun.write(`${out}/shop.js`, code);
+  // A new version gets a new address, so no browser keeps the old file.
+  const version = Bun.hash(style + code).toString(16);
+  for (const view of site.views)
+    for (const [path, page] of await render(site, view, version))
+      await Bun.write(`${out}/${path}index.html`, page);
+
   // GitHub Pages: no Jekyll, and the custom domain.
   await Bun.write(`${out}/.nojekyll`, "");
-  const host = config.url && new URL(config.url).hostname;
+  const host = site.config.url && new URL(site.config.url).hostname;
   if (host && !host.endsWith(".github.io"))
     await Bun.write(`${out}/CNAME`, `${host}\n`);
 }

@@ -1,0 +1,323 @@
+// The HTML. Every piece and text is a real page: it has an address, works
+// without JavaScript, and a screen reader announces its title.
+import { html, raw } from "hono/html";
+import type { Item, Page, Site, View } from "./site";
+import { type Lang, languages, price, strings } from "./strings";
+
+/** The folder of a language. The first one is at the root. */
+export const prefix = (langs: Lang[], lang: Lang) =>
+  lang === langs[0] ? "" : `${lang}/`;
+
+/** What the browser script needs. */
+export type Data = Pick<View, "lang" | "shipping" | "categories"> & {
+  /** The relative address of the site root. */
+  root: string;
+  email: string;
+  shop: boolean;
+  items: Item[];
+};
+
+const mailto = (email: string, subject: string) =>
+  `mailto:${email}?subject=${encodeURIComponent(subject)}`;
+
+export const soldOut = (item: Item) =>
+  item.variants.length > 0 && item.variants.every((v) => v.stock === 0);
+
+type Content = {
+  /** The address in the language folder, "" for the start page. */
+  path: string;
+  title?: string;
+  description?: string;
+  image?: string;
+  items: Item[];
+  main: ReturnType<typeof html>;
+};
+
+/** All pages of one language: address and HTML. */
+export async function render(
+  site: Site,
+  view: View,
+  version: string,
+): Promise<Map<string, string>> {
+  const { config } = site;
+  const { lang, items, pages } = view;
+  const t = strings[lang];
+  const folder = prefix(config.langs, lang);
+  const sells = items.some((item) => item.variants.length);
+  const result = new Map<string, string>();
+  const url = config.url?.replace(/\/?$/, "/");
+
+  async function add(content: Content) {
+    const { path, title, image, main } = content;
+    const root = "../".repeat((folder + path).split("/").length - 1) || "./";
+    const home = root + folder;
+    const description = content.description || view.description;
+    const heading = title ? `${title}, ${config.name}` : config.name;
+    const here = (to: string) =>
+      to === path ? raw(' aria-current="page"') : "";
+    const link = (page: Page) =>
+      html`<a href="${home}${page.id}/" ${here(`${page.id}/`)}
+        >${page.title}</a
+      >`;
+    const data: Data = {
+      lang,
+      root,
+      email: config.email,
+      shop: config.orders === "shop",
+      shipping: view.shipping,
+      categories: view.categories,
+      items: content.items,
+    };
+    const brand = html`<a id="brand" href="${home}" ${here("")}
+      >${config.name}</a
+    >`;
+    const page = html`<!doctype html>
+      <html lang="${lang}">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width,initial-scale=1" />
+          <title>${heading}</title>
+          <meta name="description" content="${description}" />
+          <meta property="og:title" content="${heading}" />
+          <meta property="og:description" content="${description}" />
+          ${
+            url && image
+              ? html`<meta property="og:image" content="${url}${image}" />`
+              : ""
+          }
+          ${
+            url && config.langs.length > 1
+              ? config.langs.map(
+                  (other) =>
+                    html`<link
+                      rel="alternate"
+                      hreflang="${other}"
+                      href="${url}${prefix(config.langs, other)}${path}"
+                    />`,
+                )
+              : ""
+          }
+          <link rel="icon" href="data:," />
+          <link rel="stylesheet" href="${root}style.css?${version}" />
+          <noscript
+            ><style>
+              .js {
+                display: none !important;
+              }
+            </style></noscript
+          >
+          <script type="application/json" id="data">
+            ${raw(JSON.stringify(data).replaceAll("<", "\\u003c"))}
+          </script>
+          <script type="module" src="${root}shop.js?${version}"></script>
+        </head>
+        <body>
+          <a class="skip" href="#main">${t.skip}</a>
+          <header>
+            ${path ? brand : html`<h1>${brand}</h1>`}
+            <nav aria-label="${t.pages}">
+              ${pages.filter((p) => p.id !== "legal").map(link)}
+              ${
+                sells
+                  ? html`<a href="${home}bag/" ${here("bag/")}
+                      >${t.bag} <span id="count" class="js"></span
+                    ></a>`
+                  : ""
+              }
+            </nav>
+            ${
+              config.langs.length > 1
+                ? html`<nav aria-label="${t.language}">
+                    ${config.langs.map(
+                      (other) =>
+                        html`<a
+                          href="${root}${prefix(config.langs, other)}${path}"
+                          lang="${other}"
+                          hreflang="${other}"
+                          ${other === lang ? raw('aria-current="true"') : ""}
+                          >${languages[other]}</a
+                        >`,
+                    )}
+                  </nav>`
+                : ""
+            }
+          </header>
+          ${main}
+          <footer>
+            <a href="mailto:${config.email}">${config.email}</a>
+            ${pages.filter((p) => p.id === "legal").map(link)}
+          </footer>
+        </body>
+      </html>`;
+    result.set(folder + path, String(await page));
+  }
+
+  await add({
+    path: "",
+    items,
+    main: html`<main id="main" tabindex="-1">
+      <div
+        id="categories"
+        class="js"
+        role="group"
+        aria-label="${t.categories}"
+      ></div>
+      <p id="status" class="hidden" role="status"></p>
+      ${items.length ? "" : html`<p>${t.nothing}</p>`}
+      <ul class="grid" role="list">
+        ${items.map((item, i) => {
+          const image = item.images[0]!;
+          return html`<li data-item="${item.id}">
+            <a
+              href="items/${item.id}/"
+              ${soldOut(item) ? raw('class="sold-out"') : ""}
+            >
+              <img
+                src="${folder ? "../" : ""}items/${item.id}/small/${image.file}"
+                alt="${item.title}"
+                ${i > 7 ? raw('loading="lazy"') : ""}
+              />
+              ${
+                soldOut(item)
+                  ? html`<span class="hidden">${t.soldOut}</span>`
+                  : ""
+              }
+            </a>
+          </li>`;
+        })}
+      </ul>
+    </main>`,
+  });
+
+  for (const item of items) {
+    const root = folder ? "../../../" : "../../";
+    const { variants } = item;
+    const free = variants.find((v) => v.stock !== 0);
+    await add({
+      path: `items/${item.id}/`,
+      title: item.title,
+      description: item.description,
+      image: `items/${item.id}/${item.images[0]!.file}`,
+      items: [item],
+      main: html`<main id="main" class="split" tabindex="-1">
+        <div class="order">
+          <h1>${item.title}</h1>
+          ${
+            item.description
+              ? html`<p class="text">${item.description}</p>`
+              : ""
+          }
+          ${
+            variants.length === 1 && !variants[0]!.name
+              ? html`<p>${price(variants[0]!.cents, lang)}</p>`
+              : ""
+          }
+          ${
+            variants.length
+              ? html`<p id="sold-out" ${free ? raw("hidden") : ""}>
+                    ${t.soldOut}
+                  </p>
+                  <form id="add" class="js" ${free ? "" : raw("hidden")}>
+                    ${
+                      variants[0]!.name
+                        ? html`<label for="variant">${t.variant}</label>
+                            <select id="variant">
+                              ${variants.map(
+                                (v) =>
+                                  html`<option
+                                    value="${v.id}"
+                                    ${v.stock === 0 ? raw("disabled") : ""}
+                                    ${v === free ? raw("selected") : ""}
+                                  >
+                                    ${v.name},
+                                    ${price(v.cents, lang)}${
+                                      v.stock === 0 ? ` (${t.soldOut})` : ""
+                                    }
+                                  </option>`,
+                              )}
+                            </select>`
+                        : ""
+                    }
+                    <button class="action">${t.add}</button>
+                  </form>
+                  <noscript>
+                    ${
+                      variants[0]!.name
+                        ? variants.map(
+                            (v) =>
+                              html`<p>
+                                ${v.name},
+                                ${price(v.cents, lang)}${
+                                  v.stock === 0 ? ` (${t.soldOut})` : ""
+                                }
+                              </p>`,
+                          )
+                        : ""
+                    }
+                  </noscript>
+                  <noscript
+                    ><a
+                      class="action"
+                      href="${mailto(config.email, item.title)}"
+                      >${t.emailOrder}</a
+                    ></noscript
+                  >`
+              : ""
+          }
+          ${
+            item.enquiry
+              ? html`<a
+                  class="action"
+                  href="${mailto(config.email, item.title)}"
+                  >${t.enquire}</a
+                >`
+              : ""
+          }
+          <a class="action" href="${root}${folder}">${t.back}</a>
+        </div>
+        <div class="images">
+          ${item.images.map(
+            ({ file, alt }, i) =>
+              html`<img
+                src="${root}items/${item.id}/${file}"
+                alt="${alt}"
+                ${i ? raw('loading="lazy"') : ""}
+              />`,
+          )}
+        </div>
+      </main>`,
+    });
+  }
+
+  for (const page of pages)
+    await add({
+      path: `${page.id}/`,
+      title: page.title,
+      items: [],
+      main: html`<main id="main" tabindex="-1">
+        <h1>${page.title}</h1>
+        <div class="page">${raw(page.html)}</div>
+      </main>`,
+    });
+
+  if (sells)
+    await add({
+      path: "bag/",
+      title: t.bag,
+      items,
+      main: html`<main id="main" class="split" tabindex="-1">
+        <h1 id="title" tabindex="-1">${t.bag}</h1>
+        <ul id="lines" role="list"></ul>
+        <div class="order">
+          <div id="order"></div>
+          <p id="status" role="status"></p>
+          <noscript
+            ><a class="action" href="${mailto(config.email, t.order)}"
+              >${t.emailOrder}</a
+            ></noscript
+          >
+        </div>
+      </main>`,
+    });
+  return result;
+}

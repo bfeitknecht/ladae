@@ -1,53 +1,65 @@
 // The shop backend with the real Stripe library and a fake Stripe server.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Stripe from "stripe";
 import type { Message } from "../src/mail";
 import { stripePayments } from "../src/payments";
 import { createApp } from "../src/server";
-import type { Site } from "../src/site";
+import type { Site, View } from "../src/site";
 import { Store } from "../src/store";
+import type { Lang } from "../src/strings";
 
 const secret = "whsec_test";
 const site: Site = {
+  // Filled below.
+  views: [],
   dir: "",
   config: {
     name: "Test",
     description: "Test",
     email: "studio@example.com",
-    lang: "en",
+    langs: ["en", "de"],
     categories: [],
     orders: "shop",
     url: "https://shop.example.com/",
-    shipping: [
-      { name: "Post", cents: 900, countries: ["CH"] },
-      { name: "Pickup", cents: 0, countries: [] },
-    ],
+    shipping: [],
   },
+};
+const base = {
+  id: "",
+  description: "",
+  enquiry: false,
+  images: [{ file: "1.webp", alt: "" }],
+};
+const view = (lang: Lang, cup: string): View => ({
+  lang,
+  description: "Test",
+  categories: [],
   pages: [],
+  shipping: [
+    { id: "Post", name: "Post", cents: 900, countries: ["CH"] },
+    { id: "Pickup", name: "Pickup", cents: 0, countries: [] },
+  ],
   items: [
     {
+      ...base,
       id: "cup",
-      title: "Cup",
-      description: "",
-      enquiry: false,
-      images: ["1.webp"],
-      variants: [{ name: "", cents: 4000, stock: 1 }],
+      title: cup,
+      variants: [{ id: "", name: "", cents: 4000, stock: 1 }],
     },
     {
+      ...base,
       id: "print",
       title: "Print",
-      description: "",
-      enquiry: false,
-      images: ["1.webp"],
       variants: [
-        { name: "A4", cents: 3000 },
-        { name: "A3", cents: 5000, stock: 3 },
+        { id: "A4", name: "A4", cents: 3000 },
+        { id: "A3", name: "A3", cents: 5000, stock: 3 },
       ],
     },
   ],
-};
+});
+site.views = [view("en", "Cup"), view("de", "Tasse")];
 
 let root: string;
 let store: Store;
@@ -89,7 +101,7 @@ beforeEach(() => {
   app = createApp({
     site: () => site,
     store,
-    payments: stripePayments(client, site.config),
+    payments: stripePayments(client),
     async send(message) {
       if (!mailWorks) throw Error("mail server down");
       mails.push(message);
@@ -108,8 +120,18 @@ afterEach(() => {
 const post = (path: string, body: unknown) =>
   app.request(path, { method: "POST", body: JSON.stringify(body) });
 
-const buy = (item: string, variant = "", quantity = 1, shipping = "Post") =>
-  post("/api/checkout", { lines: [{ item, variant, quantity }], shipping });
+const buy = (
+  item: string,
+  variant = "",
+  quantity = 1,
+  shipping = "Post",
+  lang = "en",
+) =>
+  post("/api/checkout", {
+    lines: [{ item, variant, quantity }],
+    shipping,
+    lang,
+  });
 
 async function order(...args: Parameters<typeof buy>): Promise<string> {
   const response = await buy(...args);
@@ -160,7 +182,9 @@ test("a guest buys the last piece", async () => {
   expect(
     form.get("shipping_options[0][shipping_rate_data][fixed_amount][amount]"),
   ).toBe("900");
-  expect(form.get("success_url")).toBe(`https://shop.example.com/?order=${id}`);
+  expect(form.get("success_url")).toBe(
+    `https://shop.example.com/bag/?order=${id}`,
+  );
 
   const second = await buy("cup");
   expect(second.status).toBe(409);
@@ -175,7 +199,7 @@ test("a guest buys the last piece", async () => {
     "studio@example.com",
     "ada@example.com",
   ]);
-  expect(mails[1]!.text).toContain("CHF 49.00");
+  expect(mails[1]!.text).toContain("CHF\u00a049.00");
   expect(mails[0]!.text).toContain("Weg 1\n8000 Zürich");
 
   // Stripe can send an event twice.
@@ -252,17 +276,23 @@ test("the server decides on prices, stock and items", async () => {
   const line = { item: "print", variant: "A3", quantity: 2 };
   // Two lines for one variant count together.
   expect(
-    (await post("/api/checkout", { lines: [line, line], shipping: "Post" }))
-      .status,
+    (
+      await post("/api/checkout", {
+        lines: [line, line],
+        shipping: "Post",
+        lang: "en",
+      })
+    ).status,
   ).toBe(409);
   for (const body of [
     null,
-    { lines: [], shipping: "Post" },
-    { lines: [{ ...line, cents: 1 }], shipping: "Post" },
-    { lines: [{ ...line, quantity: -1 }], shipping: "Post" },
-    { lines: [{ ...line, quantity: 0.5 }], shipping: "Post" },
-    { lines: [{ ...line, variant: "A0" }], shipping: "Post" },
-    { lines: [line], shipping: "Free" },
+    { lines: [], shipping: "Post", lang: "en" },
+    { lines: [line], shipping: "Post", lang: "xx" },
+    { lines: [{ ...line, cents: 1 }], shipping: "Post", lang: "en" },
+    { lines: [{ ...line, quantity: -1 }], shipping: "Post", lang: "en" },
+    { lines: [{ ...line, quantity: 0.5 }], shipping: "Post", lang: "en" },
+    { lines: [{ ...line, variant: "A0" }], shipping: "Post", lang: "en" },
+    { lines: [line], shipping: "Free", lang: "en" },
   ])
     expect((await post("/api/checkout", body)).status).toBe(400);
   expect(store.list()).toEqual([]);
@@ -285,4 +315,30 @@ test("serves the page and nothing outside it", async () => {
   expect(await (await app.request("/")).text()).toBe("page");
   expect((await app.request("/../../etc/passwd")).status).toBe(404);
   expect((await app.request("/%2e%2e/%2e%2e/etc/passwd")).status).toBe(404);
+});
+
+test("a buyer gets the shop, the payment and the mail in one language", async () => {
+  const id = await order("cup", "", 1, "Post", "de");
+  const { form } = requests[0]!;
+  expect(form.get("locale")).toBe("de");
+  expect(form.get("line_items[0][price_data][product_data][name]")).toBe(
+    "Tasse",
+  );
+  expect(form.get("success_url")).toBe(
+    `https://shop.example.com/de/bag/?order=${id}`,
+  );
+  await event("checkout.session.completed", id);
+  expect(mails[1]!.text).toContain("Danke");
+  // One stock for all languages.
+  expect((await buy("cup")).status).toBe(409);
+});
+
+test("adds the last slash, so that relative links work", async () => {
+  mkdirSync(`${root}/items/cup`, { recursive: true });
+  writeFileSync(`${root}/items/cup/index.html`, "cup");
+  const response = await app.request("/items/cup");
+  expect(response.status).toBe(302);
+  expect(response.headers.get("location")).toBe("/items/cup/");
+  expect((await app.request("/items/none")).status).toBe(404);
+  expect((await app.request("//evil.example.com")).status).toBe(404);
 });

@@ -2,7 +2,8 @@
 
 Shops and portfolios for artists. The page is a grid of cutouts without names.
 Select a piece to see the name, the price and more photos. Buyers need no
-account.
+account. The pages work in several languages, with a screen reader, with the
+keyboard and without JavaScript.
 
 ```mermaid
 flowchart LR
@@ -10,7 +11,7 @@ flowchart LR
   inbox -->|just inbox: previews| agent[you or an agent: sort, describe]
   agent -->|folder + manifest.toml| inbox
   inbox -->|just inbox: cut out, convert| items[(items/)]
-  items --> build[just build] --> page[static page]
+  items --> build[just build] --> page[static pages, one set per language]
   page -->|orders = email| pages[GitHub Pages, Tangled Sites]
   page -->|orders = shop| server[container: stock, orders, Stripe]
 ```
@@ -41,16 +42,17 @@ A piece without a price is a portfolio piece in both modes.
 ```sh
 just          # list the commands
 just fmt      # format
-just check    # format, lint, types, tests, build: the same as CI
+just check    # format, lint, types, tests, build
+just a11y     # WCAG 2.2 AA, narrow screens, keyboard (Linux)
 ```
 
-You need Nix. `direnv` or `nix develop` loads the tools.
+CI runs both checks. You need Nix. `direnv` or `nix develop` loads the tools.
 
 ## Layout
 
 ```text
 src/        command line, build, photo pipeline, shop backend (Bun)
-web/        the page: HTML, CSS, browser script
+web/        CSS and browser script (the HTML is in src/page.ts)
 template/   the start of a new site, and the demo
 sites/      your sites (ignored by git)
 ```

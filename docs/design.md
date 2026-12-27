@@ -2,8 +2,13 @@
 
 ## Decisions
 
-- **One page, two modes.** The static page is the same in both. `orders = "shop"`
+- **One site, two modes.** The static pages are the same in both. `orders = "shop"`
   adds an API on the same origin. A site can change mode with one line.
+- **Real pages, one set per language.** Each piece has an address that people can share,
+  a title that a screen reader announces, and a working back button. The script adds only
+  the bag, the categories and the live stock. The HTML of a page is in `src/page.ts`.
+- **IDs do not change with the language.** A variant, a shipping method and a category are
+  known by their name in the first language. All languages share one bag and one stock.
 - **Files are the catalogue.** Items, prices and stock are TOML and images in git. An
   agent can edit them, and git shows the change. There is no admin page and no
   admin password.

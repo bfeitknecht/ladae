@@ -1,14 +1,14 @@
 // The payment page. Stripe hosts it, so no card data touches this server.
 import Stripe from "stripe";
-import type { Config, Shipping } from "./site";
+import type { Shipping } from "./site";
 import type { Buyer, Order } from "./store";
 
 export type Payments = {
-  /** Makes a payment page. `base` is the shop address without a last slash. */
+  /** Makes a payment page. The buyer comes back to `bag`, the bag page. */
   create(
     order: Order,
     shipping: Shipping,
-    base: string,
+    bag: string,
   ): Promise<{ session: string; url: string }>;
   /** Closes the page. Throws when the buyer already paid. */
   cancel(session: string): Promise<void>;
@@ -16,25 +16,25 @@ export type Payments = {
 
 /** Pays at once, without money. For local work only. */
 export const testPayments: Payments = {
-  create: async (order, _shipping, base) => ({
+  create: async (order, _shipping, bag) => ({
     session: `test-${order.id}`,
-    url: `${base}/api/test-pay/${order.id}`,
+    url: new URL(`/api/test-pay/${order.id}`, bag).href,
   }),
   cancel: async () => {},
 };
 
-export function stripePayments(stripe: Stripe, { lang }: Config): Payments {
+export function stripePayments(stripe: Stripe): Payments {
   return {
-    async create(order, shipping, base) {
+    async create(order, shipping, bag) {
       const session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
-          locale: lang,
+          locale: order.lang,
           client_reference_id: order.id,
           // The page closes after 31 minutes. Stripe's minimum is 30.
           expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
-          success_url: `${base}/?order=${order.id}`,
-          cancel_url: `${base}/?cancelled=${order.id}#/bag`,
+          success_url: `${bag}?order=${order.id}`,
+          cancel_url: `${bag}?cancelled=${order.id}`,
           line_items: order.lines.map((line) => ({
             quantity: line.quantity,
             price_data: {

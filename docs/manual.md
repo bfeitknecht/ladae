@@ -33,12 +33,43 @@ Delete `items/<piece>/`, change `cutout` in `inbox/<piece>/manifest.toml`, and r
 
 The first use downloads the model to `.cache/models`. Photos stay on your machine.
 
+## Languages
+
+`langs = ["de", "en"]` in `site.toml` sets the languages: `de`, `en`, `fr`, `it`. The first
+one is at the root of the site, the others are at `/en/` and so on. Each page links to
+the same page in the other languages. chauf does not redirect by browser language.
+
+A text is one string for all languages, or a table:
+
+```toml
+title = "Sonnenbad"
+description = { de = "Siebdruck auf Papier.", en = "Screen print on paper." }
+```
+
+This works for `title`, `description`, `alt`, the names of variants, shipping methods and
+categories. The build stops when a language is missing. A table can have more languages
+than `langs`. To turn a language off, remove it from `langs`.
+
+A native speaker has not checked the French and Italian shop texts yet (`src/strings.ts`).
+
+## Accessibility
+
+The template meets the automatic checks for WCAG 2.2 AA. `just a11y` runs them. These
+checks do not find everything. The content is up to you:
+
+- Write an `alt` text for each image. Say what a person sees, in one sentence. Do not start
+  with "Image of". The build names the pieces without one.
+- In `style.css`, keep a contrast of 4.5 to 1 between text and background.
+- In pages, use `##` headings in order and link texts that make sense alone.
+- Test a new site once with VoiceOver and once with the keyboard only.
+
 ## manifest.toml
 
 ```toml
 title = "Blue print"
 category = "Prints" # must be in site.toml
 description = "Signed screen print on cotton paper."
+alt = ["Blue print of a wave", "The signature in pencil"]
 variants = [
   { name = "A4", cents = 3500, stock = 30 },
   { name = "A3", cents = 5500, stock = 10 },
@@ -47,9 +78,10 @@ variants = [
 
 | Key           | Meaning                                                             |
 | ------------- | ------------------------------------------------------------------- |
-| `title`       | Required. It shows after a click.                                   |
+| `title`       | Required. The name of the piece.                                    |
 | `description` | Text.                                                               |
-| `category`    | One entry of `categories` in `site.toml`.                           |
+| `alt`         | A list: what each image shows, in the order of the images.          |
+| `category`    | An entry of `categories` in `site.toml`, in the first language.     |
 | `cents`       | Price in CHF centimes. Without a price the piece is not for sale.   |
 | `stock`       | Pieces for sale in total. Without it there is no limit.             |
 | `variants`    | Sizes. Each has a `name`, and can have its own `cents` and `stock`. |
@@ -61,12 +93,17 @@ variants = [
 own orders. To restock 5 pieces, add 5. For a sale outside the shop, subtract.
 With `orders = "email"` nothing counts orders: set `stock = 0` when a piece is sold.
 
-Do not rename a folder or a variant that has orders. The stock count uses both names.
+Do not rename a folder or a variant that has orders. The stock count uses the folder and
+the variant name in the first language. For the same reason, keep the first language.
 
 ## Pages and style
 
-- Each `pages/<name>.md` starts with `# Title` and gets a link in the header.
-  `pages/legal.md` goes in the footer. HTML in these files is not filtered.
+- `pages/<name>.<lang>.md` starts with `# Title` and gets a link in the header, for
+  example `pages/about.de.md`. `pages/legal.<lang>.md` goes in the footer. HTML in these
+  files is not filtered.
+- `pages/legal.*.md` is a draft for a static site in Switzerland. Fill in the `[brackets]`.
+  Have it checked by a person who knows the law. A shop with a server needs more: Stripe,
+  the mail sender, and the host of the server.
 - `style.css` in the site comes after the chauf styles. Start with the variables:
 
 ```css
@@ -74,7 +111,7 @@ Do not rename a folder or a variant that has orders. The stock count uses both n
   --ink: #222;
   --paper: #f4f4f4;
   --font: Georgia, serif;
-  --piece: 360px; /* smallest width of a piece in the grid */
+  --piece: 22rem; /* smallest width of a piece in the grid */
 }
 ```
 

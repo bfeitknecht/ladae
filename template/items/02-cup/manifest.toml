@@ -1,4 +1,7 @@
 title = "Blue Loop"
-category = "Objects"
-description = "Hand-built stoneware cup. Cobalt slip and clear glaze, 250 ml."
+category = "Objekte"
+description = { de = "Handgebaute Tasse aus Steinzeug. Kobaltengobe und klare Glasur, 250 ml.", en = "Hand-built stoneware cup. Cobalt slip and clear glaze, 250 ml." }
+alt = [
+  { de = "Cremefarbene Tasse mit blauer Zickzacklinie und blauem Henkel", en = "Cream cup with a blue zigzag line and a blue handle" },
+]
 enquiry = true

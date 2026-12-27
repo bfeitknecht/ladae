@@ -1,4 +1,7 @@
-title = "Catch of the day"
-category = "Objects"
-description = "Weatherproof vinyl sticker, 9 cm."
+title = { de = "Fang des Tages", en = "Catch of the day" }
+category = "Objekte"
+description = { de = "Wetterfester Vinylkleber, 9 cm.", en = "Weatherproof vinyl sticker, 9 cm." }
+alt = [
+  { de = "Gelber Fisch mit dicken schwarzen Linien", en = "Yellow fish with thick black lines" },
+]
 cents = 500

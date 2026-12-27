@@ -22,24 +22,25 @@ export function smtp(url: string, { name, email }: Config): Send {
 export const printMail: Send = async ({ to, subject, text }) =>
   console.log(`\n--- mail to ${to}: ${subject}\n${text}\n---`);
 
-function summary(order: Order, { lang }: Config): string {
+function summary(order: Order): string {
+  const { lang } = order;
   const t = strings[lang];
   return [
     ...order.lines.map(
-      (l) => `${l.quantity} × ${l.title}: ${price(l.cents * l.quantity)}`,
+      (l) => `${l.quantity} × ${l.title}: ${price(l.cents * l.quantity, lang)}`,
     ),
-    `${t.shipping} (${order.shipping}): ${price(order.shipping_cents)}`,
-    `${t.total}: ${price(total(order))}`,
+    `${t.shipping} (${order.shipping}): ${price(order.shipping_cents, lang)}`,
+    `${t.total}: ${price(total(order), lang)}`,
     ...(order.address ? ["", `${t.address}:`, order.address] : []),
   ].join("\n");
 }
 
 const subject = (order: Order, config: Config) =>
-  `${config.name}: ${strings[config.lang].order} ${order.number}`;
+  `${config.name}: ${strings[order.lang].order} ${order.number}`;
 
 /** The confirmation to the buyer and the job for the seller. */
 export async function mailPaid(send: Send, config: Config, order: Order) {
-  const text = summary(order, config);
+  const text = summary(order);
   await send({
     to: config.email,
     replyTo: order.email!,
@@ -50,16 +51,16 @@ export async function mailPaid(send: Send, config: Config, order: Order) {
     to: order.email!,
     replyTo: config.email,
     subject: subject(order, config),
-    text: `${strings[config.lang].mailPaid}\n\n${text}\n\n${config.name}\n${config.email}`,
+    text: `${strings[order.lang].mailPaid}\n\n${text}\n\n${config.name}\n${config.email}`,
   });
 }
 
 export async function mailSent(send: Send, config: Config, order: Order) {
-  const t = strings[config.lang];
+  const t = strings[order.lang];
   await send({
     to: order.email!,
     replyTo: config.email,
     subject: subject(order, config),
-    text: `${order.address ? t.mailSent : t.mailPickup}\n\n${summary(order, config)}\n\n${config.name}\n${config.email}`,
+    text: `${order.address ? t.mailSent : t.mailPickup}\n\n${summary(order)}\n\n${config.name}\n${config.email}`,
   });
 }

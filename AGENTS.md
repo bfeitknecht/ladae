@@ -10,11 +10,14 @@ change the order flow. Push to `origin` (the knot).
   styles in `web/`.
 - The page must work from any sub-path without a server. Use relative addresses.
 - Never trust a price, a stock count or a payment status from the browser.
-- Put each visible text in `src/strings.ts`, in all languages.
+- Put each visible text in `src/strings.ts`, in all languages. This includes labels for
+  screen readers.
+- A page must show its content, its prices and a way to order without JavaScript.
+- After a script changes the page, keep the focus in place and announce the change.
 - A new manifest key goes in `src/site.ts`, `docs/manual.md` and `template/AGENTS.md`.
 
 ## Finish
 
-- Run `just fmt`, then `just check`. CI runs the same checks.
-- Use `just dev` for UI changes. Check a narrow screen and the keyboard.
+- Run `just fmt`, then `just check a11y`. CI runs the same checks.
+- Use `just dev` for UI changes. Look at a wide and a narrow screen.
 - Test a cutout change on real photos and note the memory it needs.

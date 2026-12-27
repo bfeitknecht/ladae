@@ -1,8 +1,13 @@
 // Reads one site folder: site.toml, pages/*.md and items/*/manifest.toml.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
+import { type Lang, languages, strings } from "./strings";
 
 const text = z.string().trim().min(1);
+const Lang = z.enum(Object.keys(languages) as [Lang, ...Lang[]]);
+/** One text for all languages, or one per language: { de = "", en = "" }. */
+const Text = z.union([text, z.partialRecord(Lang, text)]);
+type Text = z.infer<typeof Text>;
 const cents = z.int().positive();
 const stock = z.int().nonnegative().optional();
 const unique = (names: string[]) => new Set(names).size === names.length;
@@ -10,17 +15,22 @@ const unique = (names: string[]) => new Set(names).size === names.length;
 const Config = z
   .strictObject({
     name: text,
-    description: text,
+    description: Text,
     email: z.email(),
-    lang: z.enum(["de", "en"]).default("de"),
-    categories: z.array(text).refine(unique, "Duplicate category").default([]),
+    /** The first one is at the root of the site. */
+    langs: z
+      .array(Lang)
+      .min(1)
+      .refine((all) => unique(all), "Duplicate language")
+      .default(["de"]),
+    categories: z.array(Text).default([]),
     orders: z.enum(["email", "shop"]).default("email"),
     url: z.url({ protocol: /^https?$/ }).optional(),
     shipping: z
       .array(
         z
           .strictObject({
-            name: text,
+            name: Text,
             cents: z.int().nonnegative(),
             countries: z.array(z.string().regex(/^[A-Z]{2}$/)),
           })
@@ -28,7 +38,6 @@ const Config = z
             error: "Pickup (no countries) must cost 0 cents",
           }),
       )
-      .refine((all) => unique(all.map((s) => s.name)), "Duplicate name")
       .default([]),
   })
   .refine((c) => c.orders === "email" || c.shipping.length, {
@@ -37,15 +46,16 @@ const Config = z
 
 const Manifest = z
   .strictObject({
-    title: text,
-    description: z.string().default(""),
+    title: Text,
+    description: Text.optional(),
+    /** What each image shows, in the order of the images. */
+    alt: z.array(Text).default([]),
     category: text.optional(),
     cents: cents.optional(),
     stock,
     variants: z
-      .array(z.strictObject({ name: text, cents: cents.optional(), stock }))
+      .array(z.strictObject({ name: Text, cents: cents.optional(), stock }))
       .min(1)
-      .refine((all) => unique(all.map((v) => v.name)), "Duplicate name")
       .optional(),
     enquiry: z.boolean().default(false),
     draft: z.boolean().default(false),
@@ -69,8 +79,11 @@ const Manifest = z
   });
 
 export type Config = z.infer<typeof Config>;
-export type Shipping = Config["shipping"][number];
-export type Variant = { name: string; cents: number; stock?: number };
+
+// Below, `id` stays the same in all languages: the name in the first one.
+export type Named = { id: string; name: string };
+export type Shipping = Named & { cents: number; countries: string[] };
+export type Variant = Named & { cents: number; stock?: number };
 export type Item = {
   id: string;
   title: string;
@@ -79,15 +92,19 @@ export type Item = {
   enquiry: boolean;
   /** Empty: the item is not for sale. One unnamed variant: one price. */
   variants: Variant[];
-  images: string[];
+  images: { file: string; alt: string }[];
 };
 export type Page = { id: string; title: string; html: string };
-export type Site = {
-  dir: string;
-  config: Config;
+/** The site in one language. */
+export type View = {
+  lang: Lang;
+  description: string;
+  categories: Named[];
+  shipping: Shipping[];
   items: Item[];
   pages: Page[];
 };
+export type Site = { dir: string; config: Config; views: View[] };
 
 function parse<T extends z.ZodType>(schema: T, path: string): z.output<T> {
   if (!existsSync(path)) throw Error(`Missing ${path}`);
@@ -121,49 +138,130 @@ export function slug(name: string): string {
 
 export const loadConfig = (dir: string) => parse(Config, `${dir}/site.toml`);
 
-export function loadManifest(folder: string, { categories }: Config) {
+/** The text in one language. `where` names the place for the error. */
+function say(value: Text, lang: Lang, where: string): string {
+  const result = typeof value === "string" ? value : value[lang];
+  if (!result) throw Error(`${where} has no text for "${lang}"`);
+  return result;
+}
+
+function named<T extends { name: Text }>(
+  list: T[],
+  lang: Lang,
+  first: Lang,
+  where: string,
+): (T & Named)[] {
+  const result = list.map((entry) => ({
+    ...entry,
+    id: say(entry.name, first, where),
+    name: say(entry.name, lang, where),
+  }));
+  if (!unique(result.map((entry) => entry.id)))
+    throw Error(`${where} has a duplicate name`);
+  return result;
+}
+
+export function loadManifest(folder: string, { categories, langs }: Config) {
   const path = `${folder}/manifest.toml`;
   const manifest = parse(Manifest, path);
-  if (manifest.category && !categories.includes(manifest.category))
+  const known = categories.map((c) => say(c, langs[0]!, "categories"));
+  if (manifest.category && !known.includes(manifest.category))
     throw Error(`${path}: category "${manifest.category}" is not in site.toml`);
   return manifest;
 }
 
-function loadPages(dir: string): Page[] {
+// These are folders of the built site.
+const reserved = ["api", "bag", "items", "health", ...Object.keys(languages)];
+
+/** pages/<id>.<lang>.md. Files of a language that is off are left out. */
+function loadPages(dir: string, langs: Lang[], lang: Lang): Page[] {
   if (!existsSync(`${dir}/pages`)) return [];
-  return readdirSync(`${dir}/pages`)
-    .filter((file) => file.endsWith(".md"))
-    .sort()
-    .map((file) => {
-      const source = readFileSync(`${dir}/pages/${file}`, "utf8");
-      const title = /^# (.+)\n/.exec(source);
-      if (!title) throw Error(`pages/${file} must start with "# Title"`);
-      return {
-        id: slug(file.slice(0, -3)),
-        title: title[1]!.trim(),
-        html: Bun.markdown.html(source.slice(title[0].length)),
-      };
-    });
+  const files = readdirSync(`${dir}/pages`).filter((f) => f.endsWith(".md"));
+  const ids = new Set<string>();
+  for (const file of files) {
+    const [id, code, ...rest] = file.slice(0, -3).split(".");
+    if (rest.length || !Lang.safeParse(code).success)
+      throw Error(`pages/${file}: use a name like about.de.md`);
+    if (reserved.includes(slug(id!)))
+      throw Error(`pages/${file}: reserved name`);
+    if (langs.includes(code as Lang)) ids.add(id!);
+  }
+  return [...ids].sort().map((id) => {
+    const file = `pages/${id}.${lang}.md`;
+    if (!existsSync(`${dir}/${file}`)) throw Error(`Missing ${file}`);
+    const source = readFileSync(`${dir}/${file}`, "utf8");
+    const title = /^# (.+)\n/.exec(source);
+    if (!title) throw Error(`${file} must start with "# Title"`);
+    return {
+      id,
+      title: title[1]!.trim(),
+      html: Bun.markdown.html(source.slice(title[0].length)),
+    };
+  });
 }
 
 /** Drafts are left out unless `drafts` is set (local preview). */
 export function loadSite(dir: string, { drafts = false } = {}): Site {
   const config = loadConfig(dir);
-  const items = folders(`${dir}/items`).flatMap((id): Item[] => {
+  const { langs } = config;
+  const first = langs[0]!;
+  const sources = folders(`${dir}/items`).flatMap((id) => {
     const folder = `${dir}/items/${id}`;
-    const m = loadManifest(folder, config);
-    if (m.draft && !drafts) return [];
-    const images = readdirSync(folder)
+    const manifest = loadManifest(folder, config);
+    if (manifest.draft && !drafts) return [];
+    const files = readdirSync(folder)
       .filter((file) => /^[\w-]+\.(webp|png|jpg|svg)$/.test(file))
       .sort();
-    if (!images.length) throw Error(`No images in ${folder}`);
-    const variants = m.variants
-      ? m.variants.map((v) => ({ ...v, cents: (v.cents ?? m.cents)! }))
-      : m.cents === undefined
-        ? []
-        : [{ name: "", cents: m.cents, stock: m.stock }];
-    const { title, description, category, enquiry } = m;
-    return [{ id, title, description, category, enquiry, variants, images }];
+    if (!files.length) throw Error(`No images in ${folder}`);
+    if (manifest.alt.length > files.length)
+      throw Error(`${folder}/manifest.toml: more alt texts than images`);
+    if (manifest.alt.length < files.length)
+      console.warn(
+        `items/${id}: ${files.length - manifest.alt.length} image(s) without alt text`,
+      );
+    return [{ id, manifest, files }];
   });
-  return { dir, config, items, pages: loadPages(dir) };
+
+  const views = langs.map((lang): View => {
+    const items = sources.map(({ id, manifest: m, files }): Item => {
+      const where = `items/${id}/manifest.toml`;
+      const title = say(m.title, lang, where);
+      const variants = m.variants
+        ? named(m.variants, lang, first, where).map((v) => ({
+            ...v,
+            cents: (v.cents ?? m.cents)!,
+          }))
+        : m.cents === undefined
+          ? []
+          : [{ id: "", name: "", cents: m.cents, stock: m.stock }];
+      return {
+        id,
+        title,
+        description: m.description ? say(m.description, lang, where) : "",
+        category: m.category,
+        enquiry: m.enquiry,
+        variants,
+        images: files.map((file, i) => ({
+          file,
+          alt: m.alt[i]
+            ? say(m.alt[i], lang, where)
+            : `${title}, ${strings[lang].image} ${i + 1}`,
+        })),
+      };
+    });
+    return {
+      lang,
+      description: say(config.description, lang, "site.toml: description"),
+      categories: named(
+        config.categories.map((name) => ({ name })),
+        lang,
+        first,
+        "site.toml: categories",
+      ),
+      shipping: named(config.shipping, lang, first, "site.toml: shipping"),
+      items,
+      pages: loadPages(dir, langs, lang),
+    };
+  });
+  return { dir, config, views };
 }

@@ -93,11 +93,10 @@ async function dev(dir: string) {
   const out = `${dir}/.cache/preview`;
   let site = loadSite(dir, { drafts: true });
   let last = Promise.resolve();
-  mkdirSync(`${dir}/.cache`, { recursive: true });
   const app = createApp({
     // The preview uses its own address, not the public one.
     site: () => ({ ...site, config: { ...site.config, url: undefined } }),
-    store: new Store(`${dir}/.cache/test-orders.sqlite`),
+    store: new Store(":memory:"),
     payments: testPayments,
     send: printMail,
     root: out,
@@ -135,7 +134,7 @@ async function serve(dir: string) {
     createApp({
       site: () => site,
       store,
-      payments: stripePayments(client, site.config),
+      payments: stripePayments(client),
       send,
       root: `${dir}/public`,
       stripe: { client, secret },
@@ -149,7 +148,7 @@ async function orders(dir: string, action?: string, number?: string) {
   if (!action) {
     for (const o of store.list()) {
       console.log(
-        `${o.number}  ${o.created}  ${o.status}  ${price(total(o))}  ${o.name ?? ""} <${o.email ?? ""}>`,
+        `${o.number}  ${o.created}  ${o.status}  ${price(total(o), o.lang)}  ${o.name ?? ""} <${o.email ?? ""}>`,
       );
       for (const l of o.lines) console.log(`    ${l.quantity} × ${l.title}`);
       if (o.address) console.log(o.address.replace(/^/gm, "    "));
@@ -196,9 +195,16 @@ async function main([command, name, ...rest]: string[]) {
       const out = `${dir}/public`;
       await build(site, out);
       console.log(
-        `Built ${site.items.length} items in ${relative(process.cwd(), out)}`,
+        `Built ${site.views[0]!.items.length} items in ${relative(process.cwd(), out)}`,
       );
-      return command === "publish" ? publish(dir, out) : undefined;
+      if (command !== "publish") return;
+      for (const { lang, pages } of site.views)
+        for (const { id, html } of pages)
+          if (/\[[^\]]+\]/.test(html))
+            console.warn(
+              `Warning: pages/${id}.${lang}.md still has [brackets]`,
+            );
+      return publish(dir, out);
     }
     default:
       throw Error(usage);

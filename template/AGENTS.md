@@ -17,8 +17,12 @@ folder. `SITE` is this folder: its name if it is in `chauf/sites/`, else its pat
 
    ```toml
    title = "Blue print"
-   category = "Prints"
-   description = "Signed screen print on cotton paper."
+   category = "Drucke"
+   description = { de = "Siebdruck auf Papier.", en = "Screen print on paper." }
+   alt = [
+     { de = "Blauer Druck mit einer Welle", en = "Blue print of a wave" },
+     { de = "Signatur mit Bleistift", en = "Signature in pencil" },
+   ]
    draft = true
    ```
 
@@ -32,7 +36,11 @@ folder. `SITE` is this folder: its name if it is in `chauf/sites/`, else its pat
 - Use only a category from `site.toml`. Ask before you add one.
 - Describe what you see. Never invent a price, size, material, edition or date.
 - Keep `draft = true` until the owner approves the piece.
-- Write in the language of `site.toml`, in the tone of the existing items.
+- Write each text in every language of `langs` in `site.toml`, in the tone of the existing
+  items. A name that is the same everywhere can be one string. `category` uses the first
+  language. Tell the owner which translations you made.
+- Write one `alt` text per image, in the order of the files. Say what a person sees, in
+  one short sentence. Include text on the image. Do not write "image of".
 - Never delete an original photo. Git does not have a copy.
 - `cents` is CHF centimes. `stock` is the total number made, not the number left.
 - Sizes: `variants = [{ name = "M", cents = 5200, stock = 8 }]`.

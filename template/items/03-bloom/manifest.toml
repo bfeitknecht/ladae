@@ -1,6 +1,10 @@
-title = "Bloom tee"
-category = "Clothing"
-description = "Heavy cotton jersey with a red flower print. Relaxed fit."
+title = { de = "Blüten-Shirt", en = "Bloom tee" }
+category = "Kleider"
+description = { de = "Schwerer Baumwolljersey mit rotem Blumendruck. Lockerer Schnitt.", en = "Heavy cotton jersey with a red flower print. Relaxed fit." }
+alt = [
+  { de = "Schwarzes T-Shirt mit einer roten Blume auf der Brust", en = "Black T-shirt with a red flower on the chest" },
+  { de = "Der Druck von nahem: rote Blume mit sechs Blütenblättern", en = "The print up close: a red flower with six petals" },
+]
 cents = 5200
 variants = [
   { name = "S", stock = 4 },

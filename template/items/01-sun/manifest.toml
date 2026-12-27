@@ -1,6 +1,9 @@
 title = "Sonnenbad"
-category = "Prints"
-description = "Two-colour screen print on warm white paper. Signed edition of 30."
+category = "Drucke"
+description = { de = "Zweifarbiger Siebdruck auf warmweissem Papier. Signierte Auflage von 30.", en = "Two-colour screen print on warm white paper. Signed edition of 30." }
+alt = [
+  { de = "Plakat: rote Sonne mit drei Vögeln über blauen Wellen", en = "Poster: a red sun with three birds above blue waves" },
+]
 variants = [
   { name = "A4", cents = 4800, stock = 30 },
   { name = "A3", cents = 7200, stock = 0 },

@@ -1,41 +1,38 @@
-// The page. The address says what is open: #<item>, #/bag or #/<page>.
-import type { Data } from "../src/build";
+// The parts of the page that need a script: categories, bag, stock, checkout.
+// The HTML in src/page.ts already shows everything else.
+import type { Data } from "../src/page";
 import type { Item, Variant } from "../src/site";
 import { price, strings } from "../src/strings";
 
 type Line = { item: string; variant: string; quantity: number };
 
-const get = <T extends HTMLElement>(selector: string) =>
-  document.querySelector<T>(selector)!;
-const data: Data = JSON.parse(get("#data").textContent!);
-const { items, pages, shipping } = data;
-const t = strings[data.lang];
-const modal = get<HTMLDialogElement>("dialog");
-const content = get("section");
-const shop = data.orders === "shop";
+const find = <T extends HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector);
+const data: Data = JSON.parse(find("#data")!.textContent!);
+const { items, shipping, lang } = data;
+const t = strings[lang];
+const money = (cents: number) => price(cents, lang);
 
-// Two shops can share one origin (user.github.io/a and /b).
-const key = `chauf:${location.pathname}`;
+// All languages share one bag. Two shops can share one origin
+// (user.github.io/a and /b), so the key has the root of the site.
+const key = `chauf:${new URL(data.root, location.href).pathname}`;
 let left: Record<string, number> = {};
 let bag: Line[] = JSON.parse(localStorage.getItem(key) ?? "[]");
-// The catalogue can change between two visits.
-bag = bag.filter((line) => find(line));
 
-function find(line: Line): { item: Item; variant: Variant } | undefined {
-  const item = items.find((i) => i.id === line.item);
-  const variant = item?.variants.find((v) => v.name === line.variant);
-  return item && variant && { item, variant };
+function save() {
+  localStorage.setItem(key, JSON.stringify(bag));
+  const count = bag.reduce((sum, line) => sum + line.quantity, 0);
+  const node = find("#count");
+  if (node) node.textContent = `(${count})`;
+}
+
+function say(text: string) {
+  find("#status")!.textContent = text;
 }
 
 function available(item: Item, variant: Variant): number {
-  return Math.min(
-    20,
-    left[`${item.id}/${variant.name}`] ?? variant.stock ?? 20,
-  );
+  return Math.min(20, left[`${item.id}/${variant.id}`] ?? variant.stock ?? 20);
 }
-
-const soldOut = (item: Item) =>
-  item.variants.length > 0 && item.variants.every((v) => !available(item, v));
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -47,119 +44,214 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-const button = (text: string, onclick: () => void, label = text) =>
-  element("button", { textContent: text, onclick, ariaLabel: label });
+async function loadStock() {
+  if (!data.shop) return;
+  const response = await fetch(`${data.root}api/stock`);
+  if (response.ok) left = await response.json();
+}
 
-const mail = (text: string, subject: string, body = "") =>
-  element("a", {
-    className: "action",
-    textContent: text,
-    href: `mailto:${data.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
-  });
-
-function show(title: string, ...nodes: (Node | string)[]) {
-  content.replaceChildren(
-    element("h2", { id: "heading", textContent: title }),
-    ...nodes,
+function showCategories(group: HTMLElement) {
+  const used = data.categories.filter((c) =>
+    items.some((i) => i.category === c.id),
   );
-  if (!modal.open) modal.showModal();
+  if (used.length < 2) return;
+  const all = { id: "", name: t.all };
+  const buttons = [all, ...used].map(({ id, name }) => {
+    const node = element("button", { type: "button", textContent: name });
+    node.ariaPressed = String(!id);
+    node.onclick = () => {
+      let count = 0;
+      for (const li of document.querySelectorAll<HTMLElement>("[data-item]")) {
+        const item = items.find((i) => i.id === li.dataset.item);
+        li.hidden = !!id && item?.category !== id;
+        if (!li.hidden) count++;
+      }
+      for (const other of buttons) other.ariaPressed = String(other === node);
+      say(`${t.pieces}: ${count}`);
+    };
+    return node;
+  });
+  group.append(...buttons);
 }
 
-function save() {
-  localStorage.setItem(key, JSON.stringify(bag));
-  const count = bag.reduce((sum, line) => sum + line.quantity, 0);
-  get("#bag").textContent = `${t.bag} (${count})`;
+/** The grid in shop mode: the server knows the stock. */
+function markSoldOut() {
+  for (const item of items) {
+    const link = find(`[data-item="${item.id}"] a`);
+    if (!link || !item.variants.length || link.className) continue;
+    if (item.variants.some((v) => available(item, v))) continue;
+    link.className = "sold-out";
+    link.append(
+      element("span", { className: "hidden", textContent: t.soldOut }),
+    );
+  }
 }
 
-function change(line: Line, by: number) {
-  line.quantity += by;
-  bag = bag.filter((l) => l.quantity > 0);
-  save();
-  showBag();
+function showAdd(form: HTMLFormElement) {
+  const item = items[0]!;
+  const select = find<HTMLSelectElement>("#variant");
+  for (const [i, option] of [...(select?.options ?? [])].entries()) {
+    const none = !available(item, item.variants[i]!);
+    if (none && !option.disabled) option.text += ` (${t.soldOut})`;
+    option.disabled = none;
+  }
+  const free = item.variants.findIndex((v) => available(item, v));
+  if (select?.selectedOptions[0]?.disabled) select.selectedIndex = free;
+  form.hidden = free < 0;
+  find("#sold-out")!.hidden = free >= 0;
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const variant = item.variants[select?.selectedIndex ?? 0]!;
+    const line = bag.find(
+      (l) => l.item === item.id && l.variant === variant.id,
+    );
+    if (!line) bag.push({ item: item.id, variant: variant.id, quantity: 1 });
+    else if (line.quantity < available(item, variant)) line.quantity++;
+    save();
+    location.href = "../../bag/";
+  };
 }
 
 function showBag(message = "") {
-  if (!bag.length) return show(t.bag, element("p", {}, t.empty));
-  const rows = bag.map((line) => ({ line, ...find(line)! }));
-  const sum = rows.reduce((n, r) => n + r.variant.cents * r.line.quantity, 0);
-  const select = element("select", { ariaLabel: t.shipping });
-  for (const s of shipping)
-    select.add(new Option(`${s.name}, ${price(s.cents)}`, s.name));
-  const chosen = () => shipping.find((s) => s.name === select.value);
-  const totals = element("p", { className: "total" });
-  const action = element("div");
-  const text = (r: (typeof rows)[number]) =>
+  const rows = bag.flatMap((line) => {
+    const item = items.find((i) => i.id === line.item);
+    const variant = item?.variants.find((v) => v.id === line.variant);
+    return item && variant ? [{ line, item, variant }] : [];
+  });
+  // The catalogue can change between two visits.
+  bag = rows.map((r) => r.line);
+  save();
+  const lines = find("#lines")!;
+  const order = find("#order")!;
+  if (!rows.length) {
+    lines.replaceChildren();
+    order.replaceChildren(
+      element("p", {}, t.empty),
+      element("a", { className: "action", href: "../" }, t.back),
+    );
+    return;
+  }
+
+  const name = (r: (typeof rows)[number]) =>
     [r.item.title, r.variant.name].filter(Boolean).join(", ");
+  const sum = rows.reduce((n, r) => n + r.variant.cents * r.line.quantity, 0);
+
+  lines.replaceChildren(
+    ...rows.map((r) => {
+      function change(label: string, sign: string, by: number) {
+        const id = `${label}/${r.item.id}/${r.variant.id}`;
+        const node = element("button", {
+          type: "button",
+          textContent: sign,
+          ariaLabel: `${label}: ${name(r)}`,
+          id,
+        });
+        node.onclick = () => {
+          r.line.quantity += by;
+          bag = bag.filter((l) => l.quantity > 0);
+          showBag();
+          // The list is new: put the focus back, or on the title.
+          const same = document.getElementById(id) as HTMLButtonElement | null;
+          (same && !same.disabled ? same : find("#title"))!.focus();
+          say(
+            r.line.quantity
+              ? `${name(r)}: ${r.line.quantity}. ${find("#total")!.textContent}`
+              : `${t.remove}: ${name(r)}`,
+          );
+        };
+        return node;
+      }
+      const more = change(t.more, "+", 1);
+      more.disabled = r.line.quantity >= available(r.item, r.variant);
+      return element(
+        "li",
+        { className: "line" },
+        element("img", {
+          src: `${data.root}items/${r.item.id}/small/${r.item.images[0]!.file}`,
+          alt: "",
+        }),
+        element("a", { href: `../items/${r.item.id}/` }, name(r)),
+        element(
+          "span",
+          { className: "quantity" },
+          change(t.less, "−", -1),
+          element("span", { className: "hidden" }, `${t.quantity}: `),
+          String(r.line.quantity),
+          more,
+        ),
+        element("span", {}, money(r.variant.cents * r.line.quantity)),
+        change(t.remove, "×", -r.line.quantity),
+      );
+    }),
+  );
+
+  const select = element("select", { id: "shipping" });
+  for (const s of shipping)
+    select.add(new Option(`${s.name}, ${money(s.cents)}`, s.id));
+  const totals = element("p", { id: "total" });
+  const action = element("div");
 
   function update() {
-    const total = price(sum + (chosen()?.cents ?? 0));
-    totals.textContent = `${chosen() ? t.total : t.subtotal}: ${total}`;
-    if (shop) return;
-    const body = [
+    const chosen = shipping[select.selectedIndex];
+    totals.textContent = `${chosen ? t.total : t.subtotal}: ${money(sum + (chosen?.cents ?? 0))}`;
+    if (data.shop) return;
+    const text = [
       ...rows.map(
         (r) =>
-          `${r.line.quantity} × ${text(r)}: ${price(r.variant.cents * r.line.quantity)}`,
+          `${r.line.quantity} × ${name(r)}: ${money(r.variant.cents * r.line.quantity)}`,
       ),
-      ...(chosen()
-        ? [`${t.shipping}: ${select.selectedOptions[0]!.text}`]
-        : []),
+      ...(chosen ? [`${t.shipping}: ${select.selectedOptions[0]!.text}`] : []),
       totals.textContent,
-    ];
-    action.replaceChildren(mail(t.emailOrder, t.order, body.join("\n")));
-  }
-  select.onchange = update;
-  update();
-  if (shop) {
-    const pay = button(t.pay, () => {
-      pay.disabled = true;
-      void checkout(select.value);
+    ].join("\n");
+    const copy = element("button", {
+      type: "button",
+      className: "action",
+      textContent: t.copy,
     });
-    pay.className = "action";
-    action.append(pay);
+    copy.onclick = () =>
+      navigator.clipboard.writeText(text).then(
+        () => say(t.copied),
+        () => say(t.failed),
+      );
+    action.replaceChildren(
+      element(
+        "a",
+        {
+          className: "action",
+          href: `mailto:${data.email}?subject=${encodeURIComponent(t.order)}&body=${encodeURIComponent(text)}`,
+        },
+        t.emailOrder,
+      ),
+      element("p", {}, t.emailHint),
+      element("p", {}, `${t.emailCopy} ${data.email}.`),
+      copy,
+    );
   }
-
-  show(
-    t.bag,
-    element(
-      "div",
-      { className: "lines" },
-      ...rows.map((r) => {
-        const more = button("+", () => change(r.line, 1), t.more);
-        more.disabled = r.line.quantity >= available(r.item, r.variant);
-        return element(
-          "div",
-          { className: "line" },
-          thumbnail(r.item),
-          element("a", { href: `#${r.item.id}` }, text(r)),
-          element(
-            "span",
-            {},
-            button("−", () => change(r.line, -1), t.less),
-            ` ${r.line.quantity} `,
-            more,
-          ),
-          element("span", {}, price(r.variant.cents * r.line.quantity)),
-          button("×", () => change(r.line, -r.line.quantity), t.remove),
-        );
-      }),
-    ),
-    element(
-      "div",
-      { className: "order" },
-      ...(shipping.length
-        ? [element("label", {}, `${t.shipping} `, select)]
-        : []),
-      totals,
-      ...(message ? [element("p", { role: "alert" }, message)] : []),
-      action,
-      element("p", {}, shop ? t.payHint : t.emailHint),
-    ),
+  select.onchange = () => {
+    update();
+    say(totals.textContent!);
+  };
+  update();
+  if (data.shop) {
+    const pay = element("button", {
+      type: "button",
+      className: "action",
+      textContent: t.pay,
+    });
+    pay.onclick = () => {
+      pay.disabled = true;
+      void checkout(shipping[select.selectedIndex]!.id);
+    };
+    action.append(pay, element("p", {}, t.payHint));
+  }
+  order.replaceChildren(
+    ...(shipping.length
+      ? [element("label", { htmlFor: "shipping" }, t.shipping), select]
+      : []),
+    totals,
+    ...(message ? [element("p", { role: "alert" }, message)] : []),
+    action,
   );
-}
-
-async function loadStock() {
-  const response = await fetch("api/stock");
-  if (response.ok) left = await response.json();
 }
 
 async function checkout(method: string) {
@@ -167,10 +259,10 @@ async function checkout(method: string) {
     // The buyer used "back": free the pieces of the earlier attempt first.
     const earlier = localStorage.getItem(`${key}:order`);
     if (earlier) await cancel(earlier);
-    const response = await fetch("api/checkout", {
+    const response = await fetch(`${data.root}api/checkout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lines: bag, shipping: method }),
+      body: JSON.stringify({ lines: bag, shipping: method, lang }),
     });
     const result = await response.json();
     if (response.ok) {
@@ -179,7 +271,6 @@ async function checkout(method: string) {
       return;
     }
     await loadStock();
-    grid();
     showBag(
       result.soldOut
         ? `${t.unavailable} ${result.soldOut.join("; ")}`
@@ -191,177 +282,50 @@ async function checkout(method: string) {
 }
 
 async function cancel(id: string) {
-  await fetch(`api/orders/${encodeURIComponent(id)}/cancel`, {
+  await fetch(`${data.root}api/orders/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
   });
   localStorage.removeItem(`${key}:order`);
 }
 
-function thumbnail(item: Item) {
-  return element("img", {
-    loading: "lazy",
-    src: `items/${item.id}/small/${item.images[0]}`,
-    alt: item.title,
-  });
-}
-
-function showItem(item: Item) {
-  const image = element("img", { alt: item.title });
-  const position = element("span");
-  const count = item.images.length;
-  function slide(to: number) {
-    const n = (to + count) % count;
-    image.src = `items/${item.id}/${item.images[n]}`;
-    position.textContent = ` ${n + 1} / ${count} `;
-    controls.onkeydown = (event) => {
-      if (event.key === "ArrowLeft") slide(n - 1);
-      if (event.key === "ArrowRight") slide(n + 1);
-    };
-    back.onclick = () => slide(n - 1);
-    forward.onclick = () => slide(n + 1);
-  }
-  const back = button("←", () => {}, t.previous);
-  const forward = button("→", () => {}, t.next);
-  const controls = element("div", {}, back, position, forward);
-  slide(0);
-
-  const order: Node[] = [];
-  if (item.enquiry) order.push(mail(t.enquire, item.title));
-  if (item.variants.length) {
-    const select = element("select", { ariaLabel: t.variant });
-    for (const v of item.variants) {
-      const option = new Option(`${v.name}, ${price(v.cents)}`, v.name);
-      option.disabled = !available(item, v);
-      if (option.disabled) option.text += ` (${t.soldOut})`;
-      select.add(option);
-    }
-    select.selectedIndex = Math.max(
-      0,
-      item.variants.findIndex((v) => available(item, v)),
-    );
-    const add = button("", () => {
-      const variant = item.variants[select.selectedIndex]!;
-      const line = bag.find(
-        (l) => l.item === item.id && l.variant === variant.name,
-      );
-      if (!line)
-        bag.push({ item: item.id, variant: variant.name, quantity: 1 });
-      else if (line.quantity < available(item, variant)) line.quantity++;
-      save();
-      location.hash = "#/bag";
-    });
-    add.className = "action";
-    add.disabled = soldOut(item);
-    add.textContent = add.disabled ? t.soldOut : t.add;
-    if (item.variants[0]!.name) order.push(select);
-    order.push(add);
-  }
-  // Named variants show their prices in the list.
-  const [first] = item.variants;
-  const single = first && !first.name && price(first.cents);
-  show(
-    item.title,
-    element("figure", {}, image, ...(count > 1 ? [controls] : [])),
-    element(
-      "div",
-      { className: "order" },
-      ...(item.description ? [element("p", {}, item.description)] : []),
-      ...(single ? [element("p", {}, single)] : []),
-      ...order,
-    ),
-  );
-}
-
-let category: string | undefined;
-function grid() {
-  const used = data.categories.filter((c) =>
-    items.some((i) => i.category === c),
-  );
-  get("#categories").replaceChildren(
-    ...(used.length > 1 ? [undefined, ...used] : []).map((c) => {
-      const node = button(c ?? t.all, () => {
-        category = c;
-        grid();
-      });
-      node.ariaPressed = String(category === c);
-      return node;
-    }),
-  );
-  const shown = items.filter((i) => !category || i.category === category);
-  get("main").replaceChildren(
-    ...shown.map((item) =>
-      element(
-        "a",
-        {
-          href: `#${item.id}`,
-          className: soldOut(item) ? "sold-out" : "",
-          title: soldOut(item) ? t.soldOut : "",
-        },
-        thumbnail(item),
-      ),
-    ),
-    ...(items.length ? [] : [element("p", {}, t.nothing)]),
-  );
-}
-
-function route() {
-  const hash = decodeURIComponent(location.hash.slice(1));
-  const item = items.find((i) => i.id === hash);
-  const page = pages.find((p) => `/${p.id}` === hash);
-  if (item) showItem(item);
-  else if (hash === "/bag") showBag();
-  else if (page)
-    show(
-      page.title,
-      element("div", { className: "page", innerHTML: page.html }),
-    );
-  else modal.close();
-}
-
+/** The buyer comes back from the payment page. */
 async function returned() {
   const query = new URLSearchParams(location.search);
   const order = query.get("order");
   const cancelled = query.get("cancelled");
   if (!order && !cancelled) return;
-  history.replaceState(null, "", location.pathname + location.hash);
+  history.replaceState(null, "", location.pathname);
   if (cancelled) return cancel(cancelled);
   bag = [];
-  save();
   localStorage.removeItem(`${key}:order`);
-  const response = await fetch(`api/orders/${encodeURIComponent(order!)}`);
+  showBag();
+  const response = await fetch(
+    `${data.root}api/orders/${encodeURIComponent(order!)}`,
+  );
   if (!response.ok) return;
   const { number, status } = await response.json();
-  show(
-    t.thanks,
+  const title = find("#title")!;
+  title.textContent = t.thanks;
+  document.title = t.thanks;
+  find("#order")!.replaceChildren(
     element("p", {}, `${t.order} ${number}`),
     element("p", {}, status === "open" ? t.pending : t.paid),
+    element("a", { className: "action", href: "../" }, t.back),
   );
+  title.focus();
 }
 
-// "legal" goes to the footer. Every other page goes to the header.
-const link = (id: string, title: string) =>
-  element("a", { href: `#/${id}`, textContent: title });
-get("#pages").replaceChildren(
-  ...pages.filter((p) => p.id !== "legal").map((p) => link(p.id, p.title)),
-);
-get("footer").replaceChildren(
-  element("a", { href: `mailto:${data.email}`, textContent: data.email }),
-  ...pages.filter((p) => p.id === "legal").map((p) => link(p.id, p.title)),
-);
-get("#bag").hidden = !items.some((i) => i.variants.length);
-get("#close").ariaLabel = t.close;
-modal.onclose = () => {
-  if (location.hash)
-    history.pushState(null, "", location.pathname + location.search);
-};
-window.onhashchange = route;
 save();
-grid();
-route();
-if (shop) {
+const categories = find("#categories");
+const add = find<HTMLFormElement>("#add");
+if (categories) showCategories(categories);
+if (add) showAdd(add);
+if (find("#lines")) {
+  showBag();
   await returned().catch(console.error);
+}
+if (data.shop) {
   await loadStock().catch(console.error);
-  grid();
-  // An open item or bag shows the old stock: draw it again.
-  if (location.hash) route();
+  markSoldOut();
+  if (add) showAdd(add);
 }

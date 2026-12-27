@@ -72,23 +72,26 @@ test("inbox previews loose photos and imports sorted folders", async () => {
   expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
   const html = readFileSync(`${site}/public/index.html`, "utf8");
   expect(html).toContain("\\u003c/script>Edited");
-  expect(files(`${site}/public`)).toEqual([
-    ".nojekyll",
-    "index.html",
-    "items/print/001.webp",
-    "items/print/002.webp",
-    "items/print/small/001.webp",
+  expect(html).toContain("&lt;/script&gt;Edited");
+  expect(files(`${site}/public/items`)).toEqual([
+    "print/001.webp",
+    "print/002.webp",
+    "print/index.html",
+    "print/small/001.webp",
   ]);
 });
 
 test("build leaves drafts out and names a manifest error", async () => {
   add("items/idea", 'title = "Idea"\ndraft = true\n');
+  await $`magick -size 20x20 xc:red ${site}/items/idea/001.png`;
   expect((await chauf("build", "./my-shop")).stdout.toString()).toContain(
     "Built 0 items",
   );
   for (const wrong of [
     "cents = -1",
     "cents = 1.5",
+    'description = { de = "Nur Deutsch" }',
+    'alt = ["One", "Two"]',
     "stock = 1",
     'category = "None"',
     "cents = 100\nenquiry = true",
@@ -112,13 +115,12 @@ test("publish adds commits to the pages branch only", async () => {
     Number(await $`git -C ${temp}/remote.git rev-list --count pages`.text());
 
   const first = await chauf("publish", "./my-shop");
-  expect(first.stderr.toString()).toBe("");
+  expect(first.stderr.toString()).toContain("legal.de.md still has");
   expect(await count()).toBe(1);
-  expect(
-    (
-      await $`git -C ${temp}/remote.git ls-tree -r --name-only pages`.text()
-    ).split("\n"),
-  ).toEqual([".nojekyll", "index.html", ""]);
+  const published =
+    await $`git -C ${temp}/remote.git ls-tree -r --name-only pages`.text();
+  expect(published).toContain("en/about/index.html");
+  expect(published).not.toContain("site.toml");
   expect((await chauf("publish", "./my-shop")).stdout.toString()).toContain(
     "up to date",
   );
@@ -131,4 +133,30 @@ test("publish adds commits to the pages branch only", async () => {
 
   rmSync(`${site}/.git`, { recursive: true });
   expect((await chauf("publish", "./my-shop")).exitCode).toBe(1);
+});
+
+test("every language gets its own pages", async () => {
+  add(
+    "items/cup",
+    'title = { de = "Tasse", en = "Cup" }\nalt = [{ de = "Rot", en = "Red" }]\ncents = 4000\n',
+  );
+  await $`magick -size 20x20 xc:red ${site}/items/cup/001.png`;
+  expect((await chauf("build", "./my-shop")).stderr.toString()).toBe("");
+  const read = (path: string) =>
+    readFileSync(`${site}/public/${path}index.html`, "utf8");
+  expect(read("items/cup/")).toContain('<html lang="de">');
+  expect(read("items/cup/")).toContain('alt="Rot"');
+  expect(read("en/items/cup/")).toContain('<html lang="en">');
+  expect(read("en/items/cup/")).toContain('alt="Red"');
+  expect(read("en/items/cup/")).toContain('src="../../../items/cup/001.png"');
+
+  // One language less: the pages go, nothing else has to change.
+  const config = `${site}/site.toml`;
+  writeFileSync(
+    config,
+    readFileSync(config, "utf8").replace('["de", "en"]', '["de"]'),
+  );
+  expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
+  expect(existsSync(`${site}/public/en`)).toBe(false);
+  expect(read("")).not.toContain("English");
 });

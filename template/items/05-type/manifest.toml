@@ -1,3 +1,6 @@
 title = "Echo"
-category = "Prints"
-description = "Exhibition poster, 2026. Risograph on pink paper."
+category = "Drucke"
+description = { de = "Ausstellungsplakat, 2026. Risografie auf rosa Papier.", en = "Exhibition poster, 2026. Risograph on pink paper." }
+alt = [
+  { de = "Rosa Plakat mit ineinanderliegenden roten Ellipsen", en = "Pink poster with red ellipses inside each other" },
+]

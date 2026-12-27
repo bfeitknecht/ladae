@@ -1,8 +1,16 @@
 name = "atelier chauf"
-description = "Small editions of prints, objects and wearable art. Made in Zürich."
 email = "studio@example.com"
-lang = "en"                                                                         # or "de"
-categories = ["Prints", "Objects", "Clothing"]
+
+# The first language is at the root, the others are at /en/ and so on.
+# Possible: "de", "en", "fr", "it". A text is one string for all languages,
+# or a table with one string for each language in this list.
+langs = ["de", "en"]
+description = { de = "Kleine Auflagen von Drucken, Objekten und tragbarer Kunst. Gemacht in Zürich.", en = "Small editions of prints, objects and wearable art. Made in Zürich." }
+categories = [
+  { de = "Drucke", en = "Prints" },
+  { de = "Objekte", en = "Objects" },
+  { de = "Kleider", en = "Clothing" },
+]
 
 # "email": a static site. The order is a draft in the buyer's email app.
 # "shop": a server with stock, guest checkout and payment. Needs url.
@@ -10,11 +18,11 @@ orders = "email"
 # url = "https://shop.example.com"
 
 [[shipping]]
-name = "Switzerland"
+name = { de = "Schweiz", en = "Switzerland" }
 cents = 900
 countries = ["CH", "LI"]
 
 [[shipping]]
-name = "Pickup in Zürich"
+name = { de = "Abholung in Zürich", en = "Pickup in Zürich" }
 cents = 0
 countries = []
