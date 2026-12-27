@@ -55,7 +55,7 @@ fmt *flags:
 # Lint and check the types
 lint: _deps
     oxlint --deny-warnings src test web
-    ./node_modules/.bin/tsc
+    bun --bun ./node_modules/.bin/tsc
     ruff check --no-cache src
 
 # Run the tests
