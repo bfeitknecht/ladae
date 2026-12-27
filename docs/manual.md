@@ -164,9 +164,9 @@ price they see. When only the API is down, the pages offer the order by email.
 
 ### Container
 
-`just release` publishes the image as `ghcr.io/bfeitknecht/chauf`: it tags the version from
-`package.json`, the mirror copies the tag to GitHub, and GitHub builds the image for amd64 and
-arm64. `just image` builds it on your machine. Run one container per shop, with its own
+chauf is in development. There is no published image yet: `just image` builds it on your
+machine. Later, `just release` tags the version from `package.json`, and CI on GitHub publishes
+`ghcr.io/bfeitknecht/chauf` for amd64 and arm64. Run one container per shop, with its own
 volume and secrets.
 
 | Variable                | Value                                                                                          |

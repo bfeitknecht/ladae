@@ -2,7 +2,8 @@
 
 One Bun program builds artist sites. Read [docs/design.md](docs/design.md) before you
 change the order flow. Push to `origin` (the knot).
-Never push to the GitHub mirror. It builds the backend image from a version tag.
+chauf is in development: version 0.0.0, no release. Do not tag or raise the version
+unless the owner asks.
 
 ## Boundaries
 
@@ -13,6 +14,8 @@ Never push to the GitHub mirror. It builds the backend image from a version tag.
 - The image has no products. Put what the API needs in `src/catalogue.ts`.
 - The pages must stay useful when the API is down.
 - The admin page (`src/admin.ts`) shows addresses. Keep it on its own port.
+- Never make or ask for an Ed25519 or P-256 key. Prefer a way without a new key, then
+  `mldsa44-ed25519`. The rules are in omni `secrets/README.md` and infra `ROADMAP.md`.
 - Never trust a price, a stock count or a payment status from the browser.
 - Put each visible text in `src/strings.ts`, in all languages. This includes labels for
   screen readers. The admin page is in English only.

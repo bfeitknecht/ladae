@@ -39,7 +39,7 @@ publish site: _deps
 image:
     docker buildx build --load -t chauf:dev .
 
-# Tag vX.Y.Z from package.json and push (the mirror's CI publishes the image). --check only validates.
+# Tag vX.Y.Z from package.json and push (CI on GitHub publishes the image). --check only validates.
 release *flags:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -54,7 +54,7 @@ release *flags:
     if [[ "{{ flags }}" == *--check* ]]; then echo "$tag is ready"; exit 0; fi
     git tag -a "$tag" -m "Release $version"
     git push origin "$tag"
-    echo "release: pushed $tag; the mirror publishes ghcr.io/bfeitknecht/chauf"
+    echo "release: pushed $tag; CI publishes ghcr.io/bfeitknecht/chauf"
 
 # Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
