@@ -11,6 +11,8 @@ const find = <T extends HTMLElement>(selector: string) =>
 const data: Data = JSON.parse(find("#data")!.textContent!);
 const { items, shipping, lang } = data;
 const t = strings[lang];
+// Missing, or not working: buyers order by email.
+let api = data.api;
 const money = (cents: number) => price(cents, lang);
 
 // All languages share one bag. Two shops can share one origin
@@ -45,9 +47,17 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 async function loadStock() {
-  if (!data.shop) return;
-  const response = await fetch(`${data.root}api/stock`);
-  if (response.ok) left = await response.json();
+  if (!api) return;
+  try {
+    const response = await fetch(`${api}/stock`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw Error(`Stock: ${response.status}`);
+    left = await response.json();
+  } catch (error) {
+    console.warn(error);
+    api = undefined;
+  }
 }
 
 function showCategories(group: HTMLElement) {
@@ -194,7 +204,7 @@ function showBag(message = "") {
   function update() {
     const chosen = shipping[select.selectedIndex];
     totals.textContent = `${chosen ? t.total : t.subtotal}: ${money(sum + (chosen?.cents ?? 0))}`;
-    if (data.shop) return;
+    if (api) return;
     const text = [
       ...rows.map(
         (r) =>
@@ -232,7 +242,7 @@ function showBag(message = "") {
     say(totals.textContent!);
   };
   update();
-  if (data.shop) {
+  if (api) {
     const pay = element("button", {
       type: "button",
       className: "action",
@@ -259,10 +269,15 @@ async function checkout(method: string) {
     // The buyer used "back": free the pieces of the earlier attempt first.
     const earlier = localStorage.getItem(`${key}:order`);
     if (earlier) await cancel(earlier);
-    const response = await fetch(`${data.root}api/checkout`, {
+    const response = await fetch(`${api}/checkout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lines: bag, shipping: method, lang }),
+      body: JSON.stringify({
+        lines: bag,
+        shipping: method,
+        lang,
+        version: data.version,
+      }),
     });
     const result = await response.json();
     if (response.ok) {
@@ -274,15 +289,18 @@ async function checkout(method: string) {
     showBag(
       result.soldOut
         ? `${t.unavailable} ${result.soldOut.join("; ")}`
-        : t.failed,
+        : result.changed
+          ? t.changed
+          : t.failed,
     );
   } catch {
+    api = undefined;
     showBag(t.failed);
   }
 }
 
 async function cancel(id: string) {
-  await fetch(`${data.root}api/orders/${encodeURIComponent(id)}/cancel`, {
+  await fetch(`${data.api}/orders/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
   });
   localStorage.removeItem(`${key}:order`);
@@ -295,20 +313,21 @@ async function returned() {
   const cancelled = query.get("cancelled");
   if (!order && !cancelled) return;
   history.replaceState(null, "", location.pathname);
+  if (!data.api) return;
   if (cancelled) return cancel(cancelled);
   bag = [];
   localStorage.removeItem(`${key}:order`);
   showBag();
-  const response = await fetch(
-    `${data.root}api/orders/${encodeURIComponent(order!)}`,
-  );
-  if (!response.ok) return;
-  const { number, status } = await response.json();
+  // Without an answer, the text "we are waiting" is still right.
+  const answer = await fetch(
+    `${data.api}/orders/${encodeURIComponent(order!)}`,
+  ).catch(() => null);
+  const { number, status = "open" } = answer?.ok ? await answer.json() : {};
   const title = find("#title")!;
   title.textContent = t.thanks;
   document.title = t.thanks;
   find("#order")!.replaceChildren(
-    element("p", {}, `${t.order} ${number}`),
+    ...(number ? [element("p", {}, `${t.order} ${number}`)] : []),
     element("p", {}, status === "open" ? t.pending : t.paid),
     element("a", { className: "action", href: "../" }, t.back),
   );
@@ -324,8 +343,10 @@ if (find("#lines")) {
   showBag();
   await returned().catch(console.error);
 }
-if (data.shop) {
-  await loadStock().catch(console.error);
+if (api && (items.length || find("#lines"))) {
+  await loadStock();
   markSoldOut();
   if (add) showAdd(add);
+  // The bag shows how to order without the backend.
+  if (!api && bag.length && find("#lines")) showBag();
 }

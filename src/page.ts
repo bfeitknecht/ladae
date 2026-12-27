@@ -1,6 +1,7 @@
 // The HTML. Every piece and text is a real page: it has an address, works
 // without JavaScript, and a screen reader announces its title.
 import { html, raw } from "hono/html";
+import { catalogue } from "./catalogue";
 import type { Item, Page, Site, View } from "./site";
 import { type Lang, languages, price, strings } from "./strings";
 
@@ -13,7 +14,10 @@ export type Data = Pick<View, "lang" | "shipping" | "categories"> & {
   /** The relative address of the site root. */
   root: string;
   email: string;
-  shop: boolean;
+  /** The address of the backend. Missing: order by email. */
+  api?: string;
+  /** The version of the catalogue. */
+  version: string;
   items: Item[];
 };
 
@@ -42,6 +46,7 @@ export async function render(
   const { config } = site;
   const { lang, items, pages } = view;
   const t = strings[lang];
+  const goods = catalogue(site);
   const folder = prefix(config.langs, lang);
   const sells = items.some((item) => item.variants.length);
   const result = new Map<string, string>();
@@ -63,7 +68,9 @@ export async function render(
       lang,
       root,
       email: config.email,
-      shop: config.orders === "shop",
+      // The preview has the backend in the site itself.
+      api: config.api === "api" ? `${root}api` : config.api,
+      version: goods.version,
       shipping: view.shipping,
       categories: view.categories,
       items: content.items,

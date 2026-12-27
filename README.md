@@ -12,8 +12,8 @@ flowchart LR
   agent -->|folder + manifest.toml| inbox
   inbox -->|just inbox: cut out, convert| items[(items/)]
   items --> build[just build] --> page[static pages, one set per language]
-  page -->|orders = email| pages[GitHub Pages, Tangled Sites]
-  page -->|orders = shop| server[container: stock, orders, Stripe]
+  page -->|just publish| pages[GitHub Pages, Tangled Sites]
+  pages -->|catalogue.json| api[backend, if the shop has one: stock, orders, Stripe]
 ```
 
 ## Start
@@ -30,12 +30,15 @@ In a site, edit `site.toml`, `pages/*.md` and `style.css`.
 
 ## Choose how to sell
 
-| `orders` in `site.toml` | Order                                                 | Hosting                      |
-| ----------------------- | ----------------------------------------------------- | ---------------------------- |
-| `"email"`               | A draft in the buyer's email app. You reply.          | Static: `just publish SITE`  |
-| `"shop"`                | Guest checkout with stock and payment (cards, TWINT). | Container: `just image SITE` |
+| `api` in `site.toml` | Order                                        | Stock                 |
+| -------------------- | -------------------------------------------- | --------------------- |
+| Not set              | A draft in the buyer's email app. You reply. | You set it by hand    |
+| An address           | Guest checkout with payment (cards, TWINT).  | The backend counts it |
 
-A piece without a price is a portfolio piece in both modes.
+Both are static sites: `just publish SITE`. The backend is one image for all shops
+(`just image`), with one container per shop.
+
+A piece without a price is a portfolio piece in both cases.
 
 ## Develop
 

@@ -29,7 +29,8 @@ export type Order = {
   notified: number;
   lines: Line[];
 };
-export type Pick = { item: Item; variant: Variant; quantity: number };
+type Product = Pick<Item, "id" | "title" | "variants">;
+export type Choice = { item: Product; variant: Variant; quantity: number };
 
 export class SoldOut extends Error {
   constructor(readonly titles: string[]) {
@@ -37,7 +38,7 @@ export class SoldOut extends Error {
   }
 }
 
-const label = (item: Item, variant: Variant) =>
+const label = (item: Product, variant: Variant) =>
   variant.name ? `${item.title}, ${variant.name}` : item.title;
 
 export const total = (order: Order) =>
@@ -79,7 +80,7 @@ export class Store {
   }
 
   /** Pieces left, or undefined when the item has no limit. */
-  left(item: Item, variant: Variant): number | undefined {
+  left(item: Product, variant: Variant): number | undefined {
     if (variant.stock === undefined) return undefined;
     const row = this.db
       .query<{ taken: number }, [string, string]>(
@@ -92,7 +93,7 @@ export class Store {
   }
 
   /** Reserves the pieces, or throws SoldOut and changes nothing. */
-  create(picks: Pick[], shipping: Shipping, lang: Lang): Order {
+  create(picks: Choice[], shipping: Shipping, lang: Lang): Order {
     const id = crypto.randomUUID();
     this.db
       .transaction(() => {

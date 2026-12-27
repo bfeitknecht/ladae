@@ -10,6 +10,9 @@ const Text = z.union([text, z.partialRecord(Lang, text)]);
 type Text = z.infer<typeof Text>;
 const cents = z.int().positive();
 const stock = z.int().nonnegative().optional();
+const address = z
+  .url({ protocol: /^https?$/ })
+  .transform((url) => url.replace(/\/+$/, ""));
 const unique = (names: string[]) => new Set(names).size === names.length;
 
 const Config = z
@@ -24,8 +27,9 @@ const Config = z
       .refine((all) => unique(all), "Duplicate language")
       .default(["de"]),
     categories: z.array(Text).default([]),
-    orders: z.enum(["email", "shop"]).default("email"),
-    url: z.url({ protocol: /^https?$/ }).optional(),
+    url: address.optional(),
+    /** The backend. Without it, buyers order by email. */
+    api: address.optional(),
     shipping: z
       .array(
         z
@@ -40,8 +44,8 @@ const Config = z
       )
       .default([]),
   })
-  .refine((c) => c.orders === "email" || c.shipping.length, {
-    error: 'orders = "shop" needs at least one [[shipping]]',
+  .refine((c) => !c.api || (c.url && c.shipping.length), {
+    error: "api needs url and at least one [[shipping]]",
   });
 
 const Manifest = z

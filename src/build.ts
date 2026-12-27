@@ -1,6 +1,7 @@
 // Writes static pages and images. The result works on any static host.
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
+import { catalogue } from "./catalogue";
 import { render } from "./page";
 import type { Site } from "./site";
 
@@ -52,6 +53,8 @@ export async function build(site: Site, out: string) {
     for (const [path, page] of await render(site, view, version))
       await Bun.write(`${out}/${path}index.html`, page);
 
+  if (site.config.api)
+    await Bun.write(`${out}/catalogue.json`, JSON.stringify(catalogue(site)));
   // GitHub Pages: no Jekyll, and the custom domain.
   await Bun.write(`${out}/.nojekyll`, "");
   const host = site.config.url && new URL(site.config.url).hostname;

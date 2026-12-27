@@ -2,16 +2,23 @@
 
 ## Decisions
 
-- **One site, two modes.** The static pages are the same in both. `orders = "shop"`
-  adds an API on the same origin. A site can change mode with one line.
+- **Every site is static.** `api` in `site.toml` adds a backend, which can run anywhere.
+  Without the backend, the pages, the prices and the order by email still work.
+- **One image, no products.** The backend reads the catalogue of the published site, so a new
+  product needs no new image. It keeps the last good copy on its volume.
+- **One container per shop.** Orders, secrets and accounts of two shops never mix, and a
+  shop can move to another server with one file.
+- **The buyer pays the price they see.** The browser sends the version of its catalogue. When
+  the backend has another one, the buyer must load the page again.
 - **Real pages, one set per language.** Each piece has an address that people can share,
   a title that a screen reader announces, and a working back button. The script adds only
   the bag, the categories and the live stock. The HTML of a page is in `src/page.ts`.
 - **IDs do not change with the language.** A variant, a shipping method and a category are
   known by their name in the first language. All languages share one bag and one stock.
 - **Files are the catalogue.** Items, prices and stock are TOML and images in git. An
-  agent can edit them, and git shows the change. There is no admin page and no
-  admin password.
+  agent can edit them, and git shows the change. The admin page is only for orders.
+- **No passwords.** The admin page has its own port. The proxy checks the login, as for
+  the upload page of exhib. The page then checks the name again.
 - **Small parts, not a shop platform.** Medusa, Vendure and Saleor are open source, but
   need a database server and an admin app for each shop. chauf uses
   [Hono](https://hono.dev) (HTTP), [Zod](https://zod.dev) (input checks),
@@ -32,9 +39,9 @@ stateDiagram-v2
   [*] --> open: checkout, pieces reserved
   open --> paid: Stripe webhook, mails sent
   open --> cancelled: 31 minutes, buyer goes back, or payment fails
-  paid --> sent: orders sent
-  paid --> cancelled: orders cancel
-  sent --> cancelled: orders cancel
+  paid --> sent: seller
+  paid --> cancelled: seller
+  sent --> cancelled: seller
 ```
 
 The stock left is `stock` minus all orders that are not cancelled. One SQLite

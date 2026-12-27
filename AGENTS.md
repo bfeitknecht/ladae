@@ -9,9 +9,12 @@ change the order flow. Push to `origin` (the knot).
 - A site for one client gets its look from its own `style.css`. Put only shared
   styles in `web/`.
 - The page must work from any sub-path without a server. Use relative addresses.
+- The backend image has no products. Put what it needs in `src/catalogue.ts`.
+- The site must stay useful when the backend is down.
+- The admin page (`src/admin.ts`) shows addresses. Keep it on its own port.
 - Never trust a price, a stock count or a payment status from the browser.
 - Put each visible text in `src/strings.ts`, in all languages. This includes labels for
-  screen readers.
+  screen readers. The admin page is in English only.
 - A page must show its content, its prices and a way to order without JavaScript.
 - After a script changes the page, keep the focus in place and announce the change.
 - A new manifest key goes in `src/site.ts`, `docs/manual.md` and `template/AGENTS.md`.

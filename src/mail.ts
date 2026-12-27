@@ -1,9 +1,10 @@
 import { createTransport } from "nodemailer";
-import type { Config } from "./site";
 import { type Order, total } from "./store";
 import { price, strings } from "./strings";
 
 export type Message = {
+  /** The name of the sender. */
+  name: string;
   to: string;
   replyTo: string;
   subject: string;
@@ -11,11 +12,14 @@ export type Message = {
 };
 export type Send = (message: Message) => Promise<void>;
 
+type Seller = { name: string; email: string };
+
 /** `url` is an SMTP address: smtps://user:password@host */
-export function smtp(url: string, { name, email }: Config): Send {
+export function smtp(url: string, from: string): Send {
   const transport = createTransport(url);
-  return async (message) => {
-    await transport.sendMail({ from: { name, address: email }, ...message });
+  return async ({ name, ...rest }) => {
+    const message = { from: { name, address: from }, ...rest };
+    await transport.sendMail(message);
   };
 }
 
@@ -35,19 +39,21 @@ function summary(order: Order): string {
   ].join("\n");
 }
 
-const subject = (order: Order, config: Config) =>
+const subject = (order: Order, config: Seller) =>
   `${config.name}: ${strings[order.lang].order} ${order.number}`;
 
 /** The confirmation to the buyer and the job for the seller. */
-export async function mailPaid(send: Send, config: Config, order: Order) {
+export async function mailPaid(send: Send, config: Seller, order: Order) {
   const text = summary(order);
   await send({
+    name: config.name,
     to: config.email,
     replyTo: order.email!,
     subject: subject(order, config),
     text: `${order.name} <${order.email}>\n\n${text}`,
   });
   await send({
+    name: config.name,
     to: order.email!,
     replyTo: config.email,
     subject: subject(order, config),
@@ -55,9 +61,10 @@ export async function mailPaid(send: Send, config: Config, order: Order) {
   });
 }
 
-export async function mailSent(send: Send, config: Config, order: Order) {
+export async function mailSent(send: Send, config: Seller, order: Order) {
   const t = strings[order.lang];
   await send({
+    name: config.name,
     to: order.email!,
     replyTo: config.email,
     subject: subject(order, config),

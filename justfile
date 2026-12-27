@@ -30,23 +30,14 @@ inbox site: _deps
 build site="template": _deps
     @{{ chauf }} build "$1"
 
-# Build and push to the pages branch of the site repository (orders = "email")
+# Build and push to the pages branch of the site repository
 [positional-arguments]
 publish site: _deps
     @{{ chauf }} publish "$1"
 
-# List the orders. Also: just orders SITE sent 12, just orders SITE cancel 12
-[positional-arguments]
-orders site *action: _deps
-    @{{ chauf }} orders "$@"
-
-# Build the container image of a shop (orders = "shop")
-image site:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    site="{{ site }}"
-    [[ "$site" == */* || "$site" == template ]] || site="sites/$site"
-    podman build --build-context "site=$site" -t "chauf-$(basename "$site"):dev" .
+# Build the image of the shop backend. It is the same for all shops.
+image:
+    podman build -t chauf:dev .
 
 # Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:

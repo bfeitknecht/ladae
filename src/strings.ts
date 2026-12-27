@@ -39,6 +39,7 @@ const en = {
   pay: "Go to payment",
   payHint: "No account needed. Stripe processes the payment.",
   unavailable: "No longer available in this quantity:",
+  changed: "The shop changed since you opened this page. Load the page again.",
   failed: "That did not work. Please try again.",
   thanks: "Thank you",
   paid: "Your payment arrived. You will get a confirmation by email.",
@@ -85,6 +86,8 @@ export const strings: Record<Lang, typeof en> = {
     pay: "Zur Zahlung",
     payHint: "Kein Konto nötig. Stripe wickelt die Zahlung ab.",
     unavailable: "Nicht mehr in dieser Menge verfügbar:",
+    changed:
+      "Der Shop hat sich geändert, seit du diese Seite geöffnet hast. Lade die Seite neu.",
     failed: "Das hat nicht geklappt. Bitte versuche es nochmals.",
     thanks: "Vielen Dank",
     paid: "Deine Zahlung ist angekommen. Du erhältst eine Bestätigung per E-Mail.",
@@ -128,6 +131,8 @@ export const strings: Record<Lang, typeof en> = {
     pay: "Passer au paiement",
     payHint: "Aucun compte nécessaire. Stripe traite le paiement.",
     unavailable: "Plus disponible dans cette quantité :",
+    changed:
+      "La boutique a changé depuis l’ouverture de cette page. Rechargez la page.",
     failed: "Cela n’a pas fonctionné. Veuillez réessayer.",
     thanks: "Merci",
     paid: "Votre paiement est arrivé. Vous recevrez une confirmation par e-mail.",
@@ -171,6 +176,8 @@ export const strings: Record<Lang, typeof en> = {
     pay: "Vai al pagamento",
     payHint: "Non serve un conto. Stripe gestisce il pagamento.",
     unavailable: "Non più disponibile in questa quantità:",
+    changed:
+      "Il negozio è cambiato da quando hai aperto questa pagina. Ricarica la pagina.",
     failed: "Non ha funzionato. Riprova.",
     thanks: "Grazie",
     paid: "Il tuo pagamento è arrivato. Riceverai una conferma per e-mail.",

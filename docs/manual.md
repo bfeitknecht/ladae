@@ -91,7 +91,7 @@ variants = [
 
 `stock` is the total number ever made, not the number left. The shop subtracts its
 own orders. To restock 5 pieces, add 5. For a sale outside the shop, subtract.
-With `orders = "email"` nothing counts orders: set `stock = 0` when a piece is sold.
+Without a backend nothing counts orders: set `stock = 0` when a piece is sold.
 
 Do not rename a folder or a variant that has orders. The stock count uses the folder and
 the variant name in the first language. For the same reason, keep the first language.
@@ -102,8 +102,7 @@ the variant name in the first language. For the same reason, keep the first lang
   example `pages/about.de.md`. `pages/legal.<lang>.md` goes in the footer. HTML in these
   files is not filtered.
 - `pages/legal.*.md` is a draft for a static site in Switzerland. Fill in the `[brackets]`.
-  Have it checked by a person who knows the law. A shop with a server needs more: Stripe,
-  the mail sender, and the host of the server.
+  Have it checked by a person who knows the law. A shop with a backend needs [more](#privacy).
 - `style.css` in the site comes after the chauf styles. Start with the variables:
 
 ```css
@@ -117,7 +116,7 @@ the variant name in the first language. For the same reason, keep the first lang
 
 ## Publish a static site
 
-1. Set `orders = "email"`. Commit the site and add its `origin`.
+1. Commit the site and add its `origin`.
 2. Run `just publish SITE`. It pushes the built page to the `pages` branch.
 3. Do this once: serve the branch `pages`, folder `/`.
    - GitHub: **Settings → Pages → Deploy from a branch**.
@@ -127,47 +126,79 @@ For your own domain on GitHub Pages, set `url` in `site.toml`. The build writes 
 
 ## Run a shop
 
-`just dev SITE` runs the whole checkout with fake payments and prints the mails.
+A shop is the same static site, plus a backend for stock, checkout and orders. The backend
+is one image for all shops. It has no products: it reads `catalogue.json` from the
+published site. So `just publish SITE` is enough for a new product or price.
+
+```mermaid
+flowchart LR
+  buyer[browser] -->|pages| site[static site]
+  buyer -->|stock, checkout| api[backend]
+  api -->|catalogue.json| site
+  buyer -->|payment| stripe[Stripe] -->|webhook| api
+  seller[seller] -->|login| admin[admin page of the backend]
+```
+
+In `site.toml`, set `url` (the public address of the site) and `api` (the address of the
+backend). `just dev SITE` then runs the whole shop with fake payments: the orders are at
+`/admin`, and the mails appear in the terminal.
+
+The backend looks for a new catalogue every 5 minutes, and when a buyer has another version.
+GitHub Pages can keep an old file for about 10 minutes. A buyer with an old page must
+load it again before the payment. When the backend does not answer, the site offers the
+order by email.
 
 ### Stripe
 
 1. Make a Stripe account. Turn on TWINT and cards in the payment method settings.
    For TWINT, Stripe checks that the site shows the business name, the legal form,
-   the address, a contact and terms. Put them in `pages/legal.md`.
-2. Add a webhook for `https://<shop>/api/stripe` with these events:
+   the address, a contact and terms. Put them in `pages/legal.*.md`.
+2. Add a webhook for `<api>/stripe` with these events:
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `checkout.session.expired`.
 3. Do steps 1 and 2 in the Stripe test mode first. Buy something with a test card.
 
-### Server
+### Backend
 
-Set `orders = "shop"` and `url` in `site.toml`. Then run `just image SITE`. The image
-holds the shop and its content. A change to the content needs a new image.
+`just image` builds the image. Run one container per shop, with its own volume and secrets.
 
-| Variable                | Value                                            |
-| ----------------------- | ------------------------------------------------ |
-| `STRIPE_SECRET_KEY`     | API key                                          |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook                    |
-| `SMTP_URL`              | `smtps://user:password@host`                     |
-| `DATA_DIR`              | Folder of `orders.sqlite`. In the image: `/data` |
-| `HOST`, `PORT`          | In the image: `0.0.0.0`, `8080`                  |
+| Variable                | Value                                                                      |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `SITE_URL`              | The address of the static site, the same as `url`                          |
+| `STRIPE_SECRET_KEY`     | API key                                                                    |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook                                              |
+| `SMTP_URL`              | `smtps://user:password@host`, or `smtp://…:587` for STARTTLS               |
+| `MAIL_FROM`             | The sender address that the SMTP account allows. Replies go to the seller. |
+| `ADMIN_USER`            | The login name of the seller                                               |
+| `DATA_DIR`              | Folder of `orders.sqlite`. In the image: `/data`                           |
+| `HOST`, `PORT`          | In the image: `0.0.0.0`, `8080`. The admin page uses `PORT` + 1.           |
 
-- Mount a volume on `/data`. It holds the only copy of the orders. Back it up:
-  `sqlite3 orders.sqlite ".backup orders-backup.sqlite"`.
-- Run one container per shop. Put a reverse proxy with HTTPS in front.
-- Limit the request rate on `/api/checkout` in the proxy. See
-  [design.md](design.md#limits).
-- `/health` answers `ok`.
+What the server around it must do:
+
+- **HTTPS and paths.** Send `<api>/*` to port 8080 without the prefix. For
+  `https://api.0xbf.ch/shop`, the backend must get `/stock`, not `/shop/stock`.
+- **Login.** Send `<api>/admin` to port 8081 without the prefix, and only after a login. The proxy must set
+  `X-authentik-username` and drop this header from outside. Nothing else may reach port
+  8081, because the page trusts this header.
+- **Rate limit** on `<api>/checkout`. See [design.md](design.md#limits).
+- **One replica**, with a volume on `/data`. It holds the only copy of the orders. Back it
+  up: `sqlite3 orders.sqlite ".backup orders-backup.sqlite"`.
+- **Outgoing connections** to Stripe, the SMTP server and the site. `/health` answers `ok`.
 
 ### Orders
 
-The seller and the buyer get a mail after the payment. In the container, use
-`bun /app/src/cli.ts orders /site`. On your machine, use `just orders SITE`.
+The seller and the buyer get a mail after the payment. The admin page lists the orders and
+the stock left. "Sent" mails the buyer. "Cancel" puts the pieces back in stock, but does
+not refund: do this in the Stripe dashboard.
 
-| Action                      | Effect                                    |
-| --------------------------- | ----------------------------------------- |
-| `orders SITE`               | Lists all orders with addresses.          |
-| `orders SITE sent NUMBER`   | Marks the order and tells the buyer.      |
-| `orders SITE cancel NUMBER` | Puts the pieces back in stock. No refund. |
+### Privacy
 
-Refund the payment in the Stripe dashboard.
+Add this to `pages/legal.*.md` of a shop with a backend, and have it checked:
+
+- The order: name, address, email and pieces, stored on the server of [host, country].
+- The payment: [Stripe Payments Europe, Ltd., Ireland, check your contract] gets the data
+  of the payment. The shop never sees card numbers.
+- Mails go through [SMTP provider, country].
+- Orders stay for ten years as accounting records.
+
+If you run the backend for a client, agree in writing how you handle their data.

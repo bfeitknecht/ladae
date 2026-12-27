@@ -15,13 +15,13 @@ export type Payments = {
 };
 
 /** Pays at once, without money. For local work only. */
-export const testPayments: Payments = {
+export const testPayments = (api = "/api"): Payments => ({
   create: async (order, _shipping, bag) => ({
     session: `test-${order.id}`,
-    url: new URL(`/api/test-pay/${order.id}`, bag).href,
+    url: new URL(`${api}/test-pay/${order.id}`, bag).href,
   }),
   cancel: async () => {},
-};
+});
 
 export function stripePayments(stripe: Stripe): Payments {
   return {

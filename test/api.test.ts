@@ -1,55 +1,30 @@
 // The shop backend with the real Stripe library and a fake Stripe server.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Stripe from "stripe";
 import type { Message } from "../src/mail";
 import { stripePayments } from "../src/payments";
-import { createApp } from "../src/server";
-import type { Site, View } from "../src/site";
+import { createAdmin } from "../src/admin";
+import { createApi } from "../src/api";
+import { type Catalogue, Published } from "../src/catalogue";
 import { Store } from "../src/store";
 import type { Lang } from "../src/strings";
 
 const secret = "whsec_test";
-const site: Site = {
-  // Filled below.
-  views: [],
-  dir: "",
-  config: {
-    name: "Test",
-    description: "Test",
-    email: "studio@example.com",
-    langs: ["en", "de"],
-    categories: [],
-    orders: "shop",
-    url: "https://shop.example.com/",
-    shipping: [],
-  },
-};
-const base = {
-  id: "",
-  description: "",
-  enquiry: false,
-  images: [{ file: "1.webp", alt: "" }],
-};
-const view = (lang: Lang, cup: string): View => ({
+const view = (lang: Lang, cup: string): Catalogue["views"][number] => ({
   lang,
-  description: "Test",
-  categories: [],
-  pages: [],
   shipping: [
     { id: "Post", name: "Post", cents: 900, countries: ["CH"] },
     { id: "Pickup", name: "Pickup", cents: 0, countries: [] },
   ],
   items: [
     {
-      ...base,
       id: "cup",
       title: cup,
       variants: [{ id: "", name: "", cents: 4000, stock: 1 }],
     },
     {
-      ...base,
       id: "print",
       title: "Print",
       variants: [
@@ -59,11 +34,16 @@ const view = (lang: Lang, cup: string): View => ({
     },
   ],
 });
-site.views = [view("en", "Cup"), view("de", "Tasse")];
+const catalogue: Catalogue = {
+  version: "v1",
+  name: "Test",
+  email: "studio@example.com",
+  views: [view("en", "Cup"), view("de", "Tasse")],
+};
 
 let root: string;
 let store: Store;
-let app: ReturnType<typeof createApp>;
+let app: ReturnType<typeof createApi>;
 let api: ReturnType<typeof Bun.serve>;
 let mails: Message[];
 let requests: { path: string; form: URLSearchParams }[];
@@ -73,7 +53,6 @@ let client: Stripe;
 
 beforeEach(() => {
   root = mkdtempSync(`${tmpdir()}/chauf-`);
-  writeFileSync(`${root}/index.html`, "page");
   mails = [];
   requests = [];
   stripeStatus = 200;
@@ -98,15 +77,15 @@ beforeEach(() => {
     maxNetworkRetries: 0,
   });
   store = new Store(":memory:");
-  app = createApp({
-    site: () => site,
+  app = createApi({
+    catalogue: async () => catalogue,
+    site: "https://shop.example.com",
     store,
     payments: stripePayments(client),
     async send(message) {
       if (!mailWorks) throw Error("mail server down");
       mails.push(message);
     },
-    root,
     stripe: { client, secret },
   });
 });
@@ -127,10 +106,11 @@ const buy = (
   shipping = "Post",
   lang = "en",
 ) =>
-  post("/api/checkout", {
+  post("/checkout", {
     lines: [{ item, variant, quantity }],
     shipping,
     lang,
+    version: "v1",
   });
 
 async function order(...args: Parameters<typeof buy>): Promise<string> {
@@ -163,7 +143,7 @@ async function event(type: string, id: string, payment_status = "paid") {
       },
     },
   });
-  return app.request("/api/stripe", {
+  return app.request("/stripe", {
     method: "POST",
     body: payload,
     headers: {
@@ -205,12 +185,12 @@ test("a guest buys the last piece", async () => {
   // Stripe can send an event twice.
   await event("checkout.session.completed", id);
   expect(mails.length).toBe(2);
-  expect(await (await app.request("/api/stock")).json()).toEqual({
+  expect(await (await app.request("/stock")).json()).toEqual({
     "cup/": 0,
     "print/A3": 3,
   });
   // The public status shows no personal data.
-  expect(await (await app.request(`/api/orders/${id}`)).json()).toEqual({
+  expect(await (await app.request(`/orders/${id}`)).json()).toEqual({
     number: 1,
     status: "paid",
   });
@@ -240,10 +220,10 @@ test("an expiry event does not cancel a paid order", async () => {
 test("the buyer cancels, unless the payment is done", async () => {
   const id = await order("cup");
   stripeStatus = 400;
-  await post(`/api/orders/${id}/cancel`, {});
+  await post(`/orders/${id}/cancel`, {});
   expect(store.get(id)!.status).toBe("open");
   stripeStatus = 200;
-  await post(`/api/orders/${id}/cancel`, {});
+  await post(`/orders/${id}/cancel`, {});
   expect(requests.at(-1)!.path).toBe("/v1/checkout/sessions/cs_1/expire");
   await order("cup");
 });
@@ -277,44 +257,59 @@ test("the server decides on prices, stock and items", async () => {
   // Two lines for one variant count together.
   expect(
     (
-      await post("/api/checkout", {
+      await post("/checkout", {
         lines: [line, line],
         shipping: "Post",
         lang: "en",
+        version: "v1",
       })
     ).status,
   ).toBe(409);
   for (const body of [
     null,
-    { lines: [], shipping: "Post", lang: "en" },
-    { lines: [line], shipping: "Post", lang: "xx" },
-    { lines: [{ ...line, cents: 1 }], shipping: "Post", lang: "en" },
-    { lines: [{ ...line, quantity: -1 }], shipping: "Post", lang: "en" },
-    { lines: [{ ...line, quantity: 0.5 }], shipping: "Post", lang: "en" },
-    { lines: [{ ...line, variant: "A0" }], shipping: "Post", lang: "en" },
-    { lines: [line], shipping: "Free", lang: "en" },
+    { lines: [], shipping: "Post", lang: "en", version: "v1" },
+    { lines: [line], shipping: "Post", lang: "xx", version: "v1" },
+    {
+      lines: [{ ...line, cents: 1 }],
+      shipping: "Post",
+      lang: "en",
+      version: "v1",
+    },
+    {
+      lines: [{ ...line, quantity: -1 }],
+      shipping: "Post",
+      lang: "en",
+      version: "v1",
+    },
+    {
+      lines: [{ ...line, quantity: 0.5 }],
+      shipping: "Post",
+      lang: "en",
+      version: "v1",
+    },
+    {
+      lines: [{ ...line, variant: "A0" }],
+      shipping: "Post",
+      lang: "en",
+      version: "v1",
+    },
+    { lines: [line], shipping: "Free", lang: "en", version: "v1" },
   ])
-    expect((await post("/api/checkout", body)).status).toBe(400);
+    expect((await post("/checkout", body)).status).toBe(400);
   expect(store.list()).toEqual([]);
   expect(requests).toEqual([]);
 });
 
 test("rejects a wrong signature and has no test payment", async () => {
   const id = await order("cup");
-  const forged = await app.request("/api/stripe", {
+  const forged = await app.request("/stripe", {
     method: "POST",
     body: "{}",
     headers: { "stripe-signature": "t=1,v1=00" },
   });
   expect(forged.status).toBe(400);
-  expect((await app.request(`/api/test-pay/${id}`)).status).toBe(404);
+  expect((await app.request(`/test-pay/${id}`)).status).toBe(404);
   expect(store.get(id)!.status).toBe("open");
-});
-
-test("serves the page and nothing outside it", async () => {
-  expect(await (await app.request("/")).text()).toBe("page");
-  expect((await app.request("/../../etc/passwd")).status).toBe(404);
-  expect((await app.request("/%2e%2e/%2e%2e/etc/passwd")).status).toBe(404);
 });
 
 test("a buyer gets the shop, the payment and the mail in one language", async () => {
@@ -333,12 +328,101 @@ test("a buyer gets the shop, the payment and the mail in one language", async ()
   expect((await buy("cup")).status).toBe(409);
 });
 
-test("adds the last slash, so that relative links work", async () => {
-  mkdirSync(`${root}/items/cup`, { recursive: true });
-  writeFileSync(`${root}/items/cup/index.html`, "cup");
-  const response = await app.request("/items/cup");
-  expect(response.status).toBe(302);
-  expect(response.headers.get("location")).toBe("/items/cup/");
-  expect((await app.request("/items/none")).status).toBe(404);
-  expect((await app.request("//evil.example.com")).status).toBe(404);
+test("only the site may call the API", async () => {
+  const allowed = async (origin: string) =>
+    (await app.request("/stock", { headers: { origin } })).headers.get(
+      "access-control-allow-origin",
+    );
+  expect(await allowed("https://shop.example.com")).toBe(
+    "https://shop.example.com",
+  );
+  expect(await allowed("https://evil.example.com")).not.toBe(
+    "https://evil.example.com",
+  );
+});
+
+test("a buyer with an old page cannot order", async () => {
+  const response = await post("/checkout", {
+    lines: [{ item: "cup", variant: "", quantity: 1 }],
+    shipping: "Post",
+    lang: "en",
+    version: "v0",
+  });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ changed: true });
+  expect(store.list()).toEqual([]);
+});
+
+test("reads the published catalogue and keeps the last good one", async () => {
+  let body: unknown = catalogue;
+  let hits = 0;
+  const host = Bun.serve({
+    port: 0,
+    fetch: () => (
+      hits++,
+      body ? Response.json(body) : new Response("", { status: 503 })
+    ),
+  });
+  const url = host.url.href.replace(/\/$/, "");
+  const file = `${root}/catalogue.json`;
+  try {
+    const published = new Published(url, file);
+    expect((await published.get()).version).toBe("v1");
+    // Wrong versions from outside do not cause more requests.
+    for (let i = 0; i < 5; i++) await published.get("other");
+    expect(hits).toBe(1);
+
+    body = { ...catalogue, version: "v2" };
+    expect((await new Published(url, file).get("v2")).version).toBe("v2");
+    // The site is down, or has a broken file: the shop goes on.
+    body = null;
+    expect((await new Published(url, file).get()).version).toBe("v2");
+    body = { version: "v3" };
+    expect((await new Published(url, file).get()).version).toBe("v2");
+    expect(new Published(url, `${root}/none.json`).get()).rejects.toThrow();
+  } finally {
+    await host.stop(true);
+  }
+});
+
+test("the seller sends and cancels orders, and nobody else", async () => {
+  const send = async (message: Message) => void mails.push(message);
+  const admin = createAdmin({
+    catalogue: async () => catalogue,
+    store,
+    send,
+    user: "bf",
+  });
+  const id = await order("cup");
+  await event("checkout.session.completed", id);
+  mails = [];
+  const act = (action: string, headers: Record<string, string>) =>
+    admin.request("/", {
+      method: "POST",
+      headers,
+      body: new URLSearchParams({ number: "1", action }),
+    });
+  const seller = { "X-authentik-username": "bf" };
+  const same = { ...seller, "Sec-Fetch-Site": "same-origin" };
+
+  expect((await admin.request("/")).status).toBe(403);
+  expect((await act("sent", { "Sec-Fetch-Site": "same-origin" })).status).toBe(
+    403,
+  );
+  expect(
+    (await act("sent", { ...seller, "Sec-Fetch-Site": "cross-site" })).status,
+  ).toBe(403);
+  expect((await act("sent", seller)).status).toBe(403);
+  expect(store.get(id)!.status).toBe("paid");
+
+  const page = await (await admin.request("/", { headers: seller })).text();
+  expect(page).toContain("Weg 1");
+  expect((await act("sent", same)).status).toBe(303);
+  expect(store.get(id)!.status).toBe("sent");
+  expect(mails.map((m) => m.to)).toEqual(["ada@example.com"]);
+  // A second click sends no second mail.
+  await act("sent", same);
+  expect(mails.length).toBe(1);
+  await act("cancel", same);
+  await order("cup");
 });

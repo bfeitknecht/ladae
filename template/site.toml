@@ -12,10 +12,12 @@ categories = [
   { de = "Kleider", en = "Clothing" },
 ]
 
-# "email": a static site. The order is a draft in the buyer's email app.
-# "shop": a server with stock, guest checkout and payment. Needs url.
-orders = "email"
+# The public address of the site.
 # url = "https://shop.example.com"
+
+# Without api, the order is a draft in the buyer's email app. With api, buyers pay
+# online and the stock counts itself. This needs url and a running backend.
+# api = "https://api.example.com/shop"
 
 [[shipping]]
 name = { de = "Schweiz", en = "Switzerland" }

@@ -1,15 +1,14 @@
-// The shop backend: the static page plus a small order API on one origin.
-import { existsSync } from "node:fs";
+// The order API of a shop. The static site calls it from another address.
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { serveStatic } from "@hono/bun";
+import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import type Stripe from "stripe";
 import { z } from "zod";
 import { mailPaid, type Send } from "./mail";
 import { buyer, type Payments } from "./payments";
 import { prefix } from "./page";
-import type { Site } from "./site";
+import type { Catalogue } from "./catalogue";
 import { type Buyer, SoldOut, type Store } from "./store";
 import type { Lang } from "./strings";
 
@@ -26,38 +25,46 @@ const Checkout = z.strictObject({
     .max(50),
   shipping: z.string(),
   lang: z.string(),
+  /** The catalogue that the buyer sees. */
+  version: z.string().max(32),
 });
 
 type Options = {
-  site: () => Site;
+  catalogue: (version?: string) => Promise<Catalogue>;
   store: Store;
   payments: Payments;
   send: Send;
-  /** The folder with the built page. */
-  root: string;
-  /** Missing: local test mode, where /api/test-pay pays an order. */
+  /** The address of the static site. Missing: the same origin. */
+  site?: string;
+  /** Missing: local test mode, where /test-pay pays an order. */
   stripe?: { client: Stripe; secret: string };
-  /** Runs before each page load (the preview rebuilds here). */
-  refresh?: () => Promise<void>;
 };
 
-export function createApp(options: Options) {
-  const { site, store, payments, send, root, stripe, refresh } = options;
+export function createApi(options: Options) {
+  const { catalogue, store, payments, send, site, stripe } = options;
   const app = new Hono();
-  // Without includeSubDomains: a shop can sit on the main domain of a client.
+  // Without includeSubDomains: the API can sit on a main domain.
   app.use(secureHeaders({ strictTransportSecurity: "max-age=15552000" }));
-  app.use("/api/*", bodyLimit({ maxSize: 512 * 1024 }));
+  app.use(bodyLimit({ maxSize: 512 * 1024 }));
+  if (site)
+    app.use(
+      cors({
+        origin: new URL(site).origin,
+        allowMethods: ["GET", "POST"],
+        allowHeaders: ["Content-Type"],
+        maxAge: 3600,
+      }),
+    );
   app.onError((error, c) => {
     console.error(error);
     return c.json({ error: "Server error" }, 500);
   });
 
   /** The address of the bag page in the language of the buyer. */
-  const bagUrl = (c: Context, lang: Lang) => {
-    const { url, langs } = site().config;
-    const base = (url ?? new URL(c.req.url).origin).replace(/\/$/, "");
-    return `${base}/${prefix(langs, lang)}bag/`;
-  };
+  async function bagUrl(c: Context, lang: Lang) {
+    const langs = (await catalogue()).views.map((view) => view.lang);
+    return `${site ?? new URL(c.req.url).origin}/${prefix(langs, lang)}bag/`;
+  }
 
   // Stripe repeats an event until it gets a 200. Each step can run again.
   async function paid(id: string, who: Buyer) {
@@ -70,15 +77,15 @@ export function createApp(options: Options) {
       return;
     }
     if (order.notified) return;
-    await mailPaid(send, site().config, order);
+    await mailPaid(send, await catalogue(), order);
     store.setNotified(id);
   }
 
   app.get("/health", (c) => c.text("ok"));
 
-  app.get("/api/stock", (c) => {
+  app.get("/stock", async (c) => {
     const left: Record<string, number> = {};
-    for (const item of site().views[0]!.items)
+    for (const item of (await catalogue()).views[0]!.items)
       for (const variant of item.variants) {
         const count = store.left(item, variant);
         if (count !== undefined)
@@ -87,10 +94,13 @@ export function createApp(options: Options) {
     return c.json(left, 200, { "Cache-Control": "no-store" });
   });
 
-  app.post("/api/checkout", async (c) => {
+  app.post("/checkout", async (c) => {
     const body = Checkout.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Invalid order" }, 400);
-    const view = site().views.find((v) => v.lang === body.data.lang);
+    const { version, views } = await catalogue(body.data.version);
+    // The buyer must see the price and the stock that this order uses.
+    if (version !== body.data.version) return c.json({ changed: true }, 409);
+    const view = views.find((v) => v.lang === body.data.lang);
     if (!view) return c.json({ error: "Invalid order" }, 400);
     const { items, lang } = view;
     const shipping = view.shipping.find((s) => s.id === body.data.shipping);
@@ -116,7 +126,7 @@ export function createApp(options: Options) {
       const { session, url } = await payments.create(
         order,
         shipping,
-        bagUrl(c, lang),
+        await bagUrl(c, lang),
       );
       store.setSession(order.id, session);
       return c.json({ id: order.id, url });
@@ -126,7 +136,7 @@ export function createApp(options: Options) {
     }
   });
 
-  app.get("/api/orders/:id", (c) => {
+  app.get("/orders/:id", (c) => {
     const order = store.get(c.req.param("id"));
     if (!order) return c.json({ error: "Not found" }, 404);
     return c.json({ number: order.number, status: order.status }, 200, {
@@ -135,7 +145,7 @@ export function createApp(options: Options) {
   });
 
   // The buyer came back without a payment: free the pieces now, not in 31 minutes.
-  app.post("/api/orders/:id/cancel", async (c) => {
+  app.post("/orders/:id/cancel", async (c) => {
     const order = store.get(c.req.param("id"));
     if (order?.status !== "open" || !order.session) return c.body(null, 204);
     try {
@@ -151,7 +161,7 @@ export function createApp(options: Options) {
   });
 
   if (stripe)
-    app.post("/api/stripe", async (c) => {
+    app.post("/stripe", async (c) => {
       let event: Stripe.Event;
       try {
         event = await stripe.client.webhooks.constructEventAsync(
@@ -180,37 +190,15 @@ export function createApp(options: Options) {
       return c.json({ received: true });
     });
   else
-    app.get("/api/test-pay/:id", async (c) => {
+    app.get("/test-pay/:id", async (c) => {
       const id = c.req.param("id");
       await paid(id, {
         name: "Test Buyer",
         email: "buyer@example.com",
         address: "Test Buyer\nTestgasse 1\n8000 Zürich\nCH",
       });
-      return c.redirect(`${bagUrl(c, store.get(id)!.lang)}?order=${id}`);
+      return c.redirect(`${await bagUrl(c, store.get(id)!.lang)}?order=${id}`);
     });
 
-  app.get("*", async (c, next) => {
-    const page = c.req.path.endsWith("/");
-    // Relative links need the last slash, as on GitHub Pages.
-    if (
-      /^(\/[a-z0-9-]+)+$/.test(c.req.path) &&
-      existsSync(`${root}${c.req.path}/index.html`)
-    )
-      return c.redirect(`${c.req.path}/`);
-    if (page)
-      try {
-        await refresh?.();
-      } catch (error) {
-        return c.text((error as Error).message, 500);
-      }
-    await next();
-    if (c.res.ok)
-      c.header(
-        "Cache-Control",
-        page || refresh ? "no-cache" : "public, max-age=3600",
-      );
-  });
-  app.get("*", serveStatic({ root }));
   return app;
 }
