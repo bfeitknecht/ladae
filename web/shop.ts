@@ -120,32 +120,40 @@ function showBag(message = "") {
 
   show(
     t.bag,
-    ...rows.map((r) => {
-      const more = button("+", () => change(r.line, 1), t.more);
-      more.disabled = r.line.quantity >= available(r.item, r.variant);
-      return element(
-        "div",
-        { className: "line" },
-        thumbnail(r.item),
-        element("a", { href: `#${r.item.id}` }, text(r)),
-        element(
-          "span",
-          {},
-          button("−", () => change(r.line, -1), t.less),
-          ` ${r.line.quantity} `,
-          more,
-        ),
-        element("span", {}, price(r.variant.cents * r.line.quantity)),
-        button("×", () => change(r.line, -r.line.quantity), t.remove),
-      );
-    }),
-    ...(shipping.length
-      ? [element("label", {}, `${t.shipping} `, select)]
-      : []),
-    totals,
-    ...(message ? [element("p", { role: "alert" }, message)] : []),
-    action,
-    element("p", {}, shop ? t.payHint : t.emailHint),
+    element(
+      "div",
+      { className: "lines" },
+      ...rows.map((r) => {
+        const more = button("+", () => change(r.line, 1), t.more);
+        more.disabled = r.line.quantity >= available(r.item, r.variant);
+        return element(
+          "div",
+          { className: "line" },
+          thumbnail(r.item),
+          element("a", { href: `#${r.item.id}` }, text(r)),
+          element(
+            "span",
+            {},
+            button("−", () => change(r.line, -1), t.less),
+            ` ${r.line.quantity} `,
+            more,
+          ),
+          element("span", {}, price(r.variant.cents * r.line.quantity)),
+          button("×", () => change(r.line, -r.line.quantity), t.remove),
+        );
+      }),
+    ),
+    element(
+      "div",
+      { className: "order" },
+      ...(shipping.length
+        ? [element("label", {}, `${t.shipping} `, select)]
+        : []),
+      totals,
+      ...(message ? [element("p", { role: "alert" }, message)] : []),
+      action,
+      element("p", {}, shop ? t.payHint : t.emailHint),
+    ),
   );
 }
 
@@ -256,7 +264,7 @@ function showItem(item: Item) {
     element("figure", {}, image, ...(count > 1 ? [controls] : [])),
     element(
       "div",
-      {},
+      { className: "order" },
       ...(item.description ? [element("p", {}, item.description)] : []),
       ...(single ? [element("p", {}, single)] : []),
       ...order,
