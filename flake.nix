@@ -36,6 +36,7 @@
             bun
             git
             imagemagick
+            jq
             just
             oxlint
             ruff

@@ -39,6 +39,18 @@ publish site: _deps
 image:
     podman build -t chauf:dev .
 
+# Tag vX.Y.Z from package.json and push it. The mirror copies the tag, and GitHub publishes the image.
+release: check
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag="v$(jq -r .version package.json)"
+    ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "release: $tag exists; raise the version in package.json" >&2; exit 1; }
+    [[ -z "$(git status --porcelain)" ]] || { echo "release: commit first" >&2; exit 1; }
+    git fetch -q origin
+    [[ "$(git rev-parse HEAD)" == "$(git rev-parse '@{u}')" ]] || { echo "release: push or pull first" >&2; exit 1; }
+    git tag -a "$tag" -m "Release $tag"
+    git push origin "$tag"
+
 # Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
     treefmt {{ if flags == "--check" { "--ci" } else { flags } }}

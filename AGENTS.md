@@ -2,6 +2,7 @@
 
 One Bun program builds artist sites. Read [docs/design.md](docs/design.md) before you
 change the order flow. Push to `origin` (the knot).
+Never push to the GitHub mirror. It builds the backend image from a version tag.
 
 ## Boundaries
 

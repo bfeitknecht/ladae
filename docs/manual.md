@@ -160,7 +160,9 @@ order by email.
 
 ### Backend
 
-`just image` builds the image. Run one container per shop, with its own volume and secrets.
+`just release` publishes the image as `ghcr.io/bfeitknecht/chauf`: it tags the version from
+`package.json`, the mirror copies the tag to GitHub, and GitHub builds the image for amd64 and
+arm64. `just image` builds it on your machine. Run one container per shop, with its own volume and secrets.
 
 | Variable                | Value                                                                      |
 | ----------------------- | -------------------------------------------------------------------------- |
