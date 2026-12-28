@@ -16,6 +16,7 @@ new site name="": _deps
     @{{ chauf }} new "$1" "$2"
 
 # Preview a site with drafts and test payments and live reload on http://127.0.0.1:8080
+[arg("port", long)]
 [positional-arguments]
 serve site="template" port="8080": _deps
     @{{ chauf }} serve "$1" "$2"
