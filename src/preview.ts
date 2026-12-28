@@ -54,7 +54,7 @@ export function preview(dir: string) {
   const server = Bun.serve({
     fetch: app.fetch,
     hostname: process.env.HOST ?? "127.0.0.1",
-    port: Number(process.env.PORT ?? 4173),
+    port: Number(process.env.PORT ?? 8080),
   });
   console.log(`Open ${server.url}  Reload the page after a change.`);
   if (site.config.api)

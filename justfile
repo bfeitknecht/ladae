@@ -15,7 +15,7 @@ _deps:
 new site name="": _deps
     @{{ chauf }} new "$1" "$2"
 
-# Preview a site with drafts and test payments on http://127.0.0.1:4173
+# Preview a site with drafts and test payments on http://127.0.0.1:8080
 [positional-arguments]
 serve site="template": _deps
     @{{ chauf }} serve "$1"

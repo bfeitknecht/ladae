@@ -20,7 +20,7 @@ flowchart LR
 ## Start
 
 ```sh
-just serve                              # the demo, http://127.0.0.1:4173
+just serve                              # the demo, http://127.0.0.1:8080
 just new irene-merz "Atelier Irène Merz"   # a site in sites/irene-merz
 just new ../irene-merz                # or next to chauf
 just serve irene-merz
