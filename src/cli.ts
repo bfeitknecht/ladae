@@ -18,7 +18,7 @@ const usage = `chauf <command> <site>
 
   new <site> [name]            make a site from the template
   inbox <site>                 list new photos, turn sorted folders into items
-  serve <site>                 preview with drafts and test payments
+  serve <site> [port]          preview with drafts and test payments
   build <site>                 write the static site to <site>/public
   publish <site>               build and push to the pages branch
 
@@ -61,7 +61,7 @@ async function main([command, name, ...rest]: string[]) {
     case "inbox":
       return inbox(dir);
     case "serve":
-      return preview(dir);
+      return preview(dir, Number(rest[0] ?? 8080));
     case "build":
     case "publish": {
       const site = loadSite(dir);

@@ -1,5 +1,8 @@
 // The local preview: the site, and for a shop the whole backend with fake
-// payments. It builds the site again on each page load.
+// payments. It builds the site again on each page load. An open page loads again
+// after a change.
+import { watch } from "node:fs";
+import { resolve } from "node:path";
 import { Hono } from "hono";
 import { createAdmin } from "./admin";
 import { createApi } from "./api";
@@ -11,7 +14,15 @@ import { testPayments } from "./payments";
 import { loadSite } from "./site";
 import { Store } from "./store";
 
-export function preview(dir: string) {
+const RELOAD = `<script>(()=>{let v;setInterval(async()=>{try{const n=await(await fetch("/__build")).text();if(v&&n!==v)location.reload();v=n}catch{}},1000)})()</script>`;
+
+export function preview(dir: string, port: number) {
+  let version = Date.now();
+  for (const folder of [dir, resolve(import.meta.dir, "../web")])
+    watch(folder, { recursive: true }, (_, file) => {
+      if (!file || !/^(\.cache|\.git|public)(\/|$)/.test(file))
+        version = Date.now();
+    });
   const root = `${dir}/.cache/preview`;
   const load = () => {
     const site = loadSite(dir, { drafts: true });
@@ -31,8 +42,10 @@ export function preview(dir: string) {
     app.route("/api", createApi({ ...options, payments: testPayments() }));
     app.route("/admin", createAdmin(options));
   }
+  app.get("/__build", (c) => c.text(String(version)));
   app.get("*", async (c, next) => {
-    if (c.req.path.endsWith("/"))
+    const page = c.req.path.endsWith("/");
+    if (page)
       try {
         last = last
           .catch(() => {})
@@ -45,6 +58,7 @@ export function preview(dir: string) {
         return c.text((error as Error).message, 500);
       }
     await next();
+    if (page && c.res.ok) c.res = c.html((await c.res.text()) + RELOAD);
   });
   app.route(
     "/",
@@ -54,9 +68,9 @@ export function preview(dir: string) {
   const server = Bun.serve({
     fetch: app.fetch,
     hostname: process.env.HOST ?? "127.0.0.1",
-    port: Number(process.env.PORT ?? 8080),
+    port,
   });
-  console.log(`Open ${server.url}  Reload the page after a change.`);
+  console.log(`Open ${server.url}`);
   if (site.config.api)
     console.log(
       `Orders: ${server.url}admin  Payments are fake. Mails appear here.`,

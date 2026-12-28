@@ -15,10 +15,10 @@ _deps:
 new site name="": _deps
     @{{ chauf }} new "$1" "$2"
 
-# Preview a site with drafts and test payments on http://127.0.0.1:8080
+# Preview a site with drafts and test payments and live reload on http://127.0.0.1:8080
 [positional-arguments]
-serve site="template": _deps
-    @{{ chauf }} serve "$1"
+serve site="template" port="8080": _deps
+    @{{ chauf }} serve "$1" "$2"
 
 # Show the new photos, and turn the sorted inbox folders into items
 [positional-arguments]
