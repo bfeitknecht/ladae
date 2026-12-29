@@ -44,6 +44,8 @@ export async function render(
   site: Site,
   view: View,
   version: string,
+  /** The site has its own script.js. */
+  script: boolean,
 ): Promise<Map<string, string>> {
   const { config } = site;
   const { lang, items } = view;
@@ -124,6 +126,14 @@ export async function render(
             ${raw(JSON.stringify(data).replaceAll("<", "\\u003c"))}
           </script>
           <script type="module" src="${root}shop.js?${version}"></script>
+          ${
+            script
+              ? html`<script
+                  type="module"
+                  src="${root}script.js?${version}"
+                ></script>`
+              : ""
+          }
         </head>
         <body>
           <a class="skip" href="#main">${t.skip}</a>

@@ -184,7 +184,6 @@ export function loadManifest(folder: string, { categories, langs }: Config) {
 const reserved = [
   "api",
   "bag",
-  "edit",
   "items",
   "health",
   "static",

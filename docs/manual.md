@@ -106,7 +106,7 @@ the variant name in the first language. For the same reason, keep the first lang
   files is not filtered.
 - `pages/home.<lang>.md` is special: its text goes above the pieces on the start page. It can
   start with a title. Without this file, there is no text.
-- `just serve SITE` has an editor at `/edit`: every text, one column per language.
+- `script.js` in the site is optional. It runs on every page. The site must work without it.
 - The files in `static/` go to the site as they are, for example fonts for `style.css`.
 - The footer shows the mail link, `[[links]]`, the name, `footer`, the legal page and the
   sitemap. `[[links]]` and `footer` in `site.toml` are optional.

@@ -49,13 +49,16 @@ export async function build(site: Site, out: string) {
     (await Bun.file(`${web}/style.css`).text()) +
     ((await own.exists()) ? await own.text() : "");
   const code = await script();
+  const file = Bun.file(`${site.dir}/script.js`);
+  const extra = (await file.exists()) ? await file.text() : "";
+  if (extra) await Bun.write(`${out}/script.js`, extra);
   await Bun.write(`${out}/style.css`, style);
   await Bun.write(`${out}/shop.js`, code);
   // A new version gets a new address, so no browser keeps the old file.
-  const version = Bun.hash(style + code).toString(16);
+  const version = Bun.hash(style + code + extra).toString(16);
   const paths: string[] = [];
   for (const view of site.views)
-    for (const [path, page] of await render(site, view, version)) {
+    for (const [path, page] of await render(site, view, version, !!extra)) {
       await Bun.write(`${out}/${path}index.html`, page);
       if (!path.endsWith("bag/")) paths.push(path);
     }
