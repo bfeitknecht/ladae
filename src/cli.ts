@@ -1,11 +1,6 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { $ } from "bun";
 import { build } from "./build";
 import { preview } from "./preview";
@@ -13,33 +8,27 @@ import { inbox } from "./inbox";
 import { publish } from "./publish";
 import { loadSite, slug } from "./site";
 
-const root = resolve(import.meta.dir, "..");
-const usage = `ladae <command> <site>
+const template = resolve(import.meta.dir, "../template");
+const usage = `ladae <command> [site]
 
   new <site> [name]            make a site from the template
-  inbox <site>                 list new photos, turn sorted folders into items
-  serve <site> [port]          preview with drafts and test payments
-  build <site>                 write the static site to <site>/public
-  publish <site>               build and push to the pages branch
+  inbox [site]                 list new photos, turn sorted folders into items
+  serve [site] [--port 8080]   preview with drafts and test payments
+  build [site]                 write the static site to <site>/public
+  publish [site]               build and push to the pages branch
 
-<site> is a name in sites/, "template", or a path with a slash.`;
-
-function locate(site: string | undefined): string {
-  if (!site) throw Error(usage);
-  if (site.includes("/") || site === ".") return resolve(site);
-  return resolve(root, site === "template" ? site : `sites/${site}`);
-}
+[site] is a folder. Without it, ladae uses the current folder.`;
 
 async function create(dir: string, name: string) {
   slug(basename(dir));
   if (existsSync(dir)) throw Error(`${dir} exists`);
-  const skip = ["items", "inbox", "public", ".cache"].map((d) =>
-    resolve(root, "template", d),
-  );
-  cpSync(`${root}/template`, dir, {
-    recursive: true,
-    filter: (path) => !skip.includes(resolve(path)),
-  });
+  // Bun.write makes new files: the ones in the Nix store are read-only.
+  for (const file of new Bun.Glob("**/*").scanSync({
+    cwd: template,
+    dot: true,
+  }))
+    if (!/^(items|inbox|public|\.cache)\//.test(file))
+      await Bun.write(`${dir}/${file}`, Bun.file(`${template}/${file}`));
   const config = `${dir}/site.toml`;
   writeFileSync(
     config,
@@ -53,15 +42,22 @@ async function create(dir: string, name: string) {
   console.log(`Made ${dir}\nEdit site.toml and pages/. Put photos in inbox/.`);
 }
 
-async function main([command, name, ...rest]: string[]) {
-  const dir = locate(name);
+async function main(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { port: { type: "string", default: "8080" } },
+  });
+  const [command, path, name] = positionals;
+  const dir = resolve(path ?? ".");
   switch (command) {
     case "new":
-      return create(dir, rest[0] || basename(dir));
+      if (!path) throw Error(usage);
+      return create(dir, name || basename(dir));
     case "inbox":
       return inbox(dir);
     case "serve":
-      return preview(dir, Number(rest[0] ?? 8080));
+      return preview(dir, Number(values.port));
     case "build":
     case "publish": {
       const site = loadSite(dir);

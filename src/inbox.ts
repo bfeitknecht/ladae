@@ -8,11 +8,13 @@ import {
   renameSync,
   rmSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { extname } from "node:path";
 import { $ } from "bun";
 import { folders, loadConfig, loadManifest } from "./site";
 
-const root = `${import.meta.dir}/..`;
+// The cutout models: 200 MB, shared by all sites.
+const models = `${process.env.XDG_CACHE_HOME || `${homedir()}/.cache`}/ladae/models`;
 // Drop EXIF, XMP and GPS. Keep the colour profile: phones save Display P3.
 const clean = ["+profile", "!icc,*", "+set", "comment"];
 
@@ -42,7 +44,7 @@ async function convert(dir: string, id: string) {
     ).trim();
     if (cutout && i === 0 && opaque.toLowerCase() === "true") {
       console.log(`Cut out ${id}/${file}`);
-      await $`U2NET_HOME=${root}/.cache/models uv run --quiet --locked --script ${root}/src/cutout.py ${cutout === true ? "u2net" : cutout} ${input} ${input}`;
+      await $`U2NET_HOME=${models} uv run --quiet --locked --script ${import.meta.dir}/cutout.py ${cutout === true ? "u2net" : cutout} ${input} ${input}`;
     }
     await $`magick ${input} -quality 88 ${image}`.quiet();
   }

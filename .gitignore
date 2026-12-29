@@ -1,6 +1,13 @@
-.cache/
+# Common
+.DS_Store
 .direnv/
+.private/
+result
+result-*
+
+# This project
 .env
+.cache/
 data/
 inbox/
 node_modules/

@@ -2,7 +2,7 @@
 
 ## Decisions
 
-- **Every site is built the same way.** `just publish` pushes static pages to the `pages`
+- **Every site is built the same way.** `ladae publish` pushes static pages to the `pages`
   branch. Without `api` in `site.toml`, GitHub Pages or Tangled Sites serve them, and orders
   come by email. With `api`, the ladae container serves them and takes the payment.
 - **One container per shop, one image for all.** Pages, API and admin page are in one

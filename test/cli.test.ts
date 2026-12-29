@@ -33,7 +33,9 @@ function add(folder: string, manifest: string) {
 test("new makes an empty site that builds", async () => {
   expect(existsSync(`${site}/.git`)).toBe(true);
   expect(files(`${site}/items`)).toEqual([]);
-  expect((await ladae("build", "./my-shop")).exitCode).toBe(0);
+  // Without a path, a command uses the current folder.
+  const cli = `${import.meta.dir}/../src/cli.ts`;
+  expect((await $`bun ${cli} build`.cwd(site).quiet()).exitCode).toBe(0);
   expect(readFileSync(`${site}/public/index.html`, "utf8")).toContain(
     "<title>Zoë &quot;Z&quot; $&amp; Co</title>",
   );

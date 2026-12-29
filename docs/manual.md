@@ -1,18 +1,18 @@
 # Manual
 
-`SITE` is a name in `sites/`, `template` (the demo), or a path with a slash.
+Run each `ladae` command in the folder of the site, or give a path: `ladae serve <path>`.
 
 ## Photos
 
-1. Put photos in `SITE/inbox/`. JPEG, PNG, HEIC, AVIF, TIFF and WebP work.
-2. Run `just inbox SITE`. It writes a small preview of each photo and shows the date.
+1. Put photos in `inbox/`. JPEG, PNG, HEIC, AVIF, TIFF and WebP work.
+2. Run `ladae inbox`. It writes a small preview of each photo and shows the date.
 3. Make one folder per piece in `inbox/`. Move its photos there. Add `manifest.toml`.
-4. Run `just inbox SITE` again. It writes `items/<piece>/`.
-5. Run `just serve SITE` and look at the result.
+4. Run `ladae inbox` again. It writes `items/<piece>/`.
+5. Run `ladae serve` and look at the result.
 
 An agent can do steps 2 to 4. Open it in the site folder and say: "Sort the
 inbox." The rules for the agent are in the `AGENTS.md` of each site. It marks
-new pieces as `draft = true`. Drafts show only in `just serve`. Remove the line to
+new pieces as `draft = true`. Drafts show only in `ladae serve`. Remove the line to
 publish the piece.
 
 The photos sort by file name. The first one is the cutout in the grid. The others
@@ -22,7 +22,7 @@ backup. The conversion removes EXIF and GPS data and keeps the colour profile.
 ### Fix a cutout
 
 Delete `items/<piece>/`, change `cutout` in `inbox/<piece>/manifest.toml`, and run
-`just inbox SITE` again. Or replace `items/<piece>/001.webp` with your own file.
+`ladae inbox` again. Or replace `items/<piece>/001.webp` with your own file.
 
 | `cutout`                  | Result                                                                     |
 | ------------------------- | -------------------------------------------------------------------------- |
@@ -55,8 +55,8 @@ A native speaker has not checked the French and Italian shop texts yet (`src/str
 
 ## Accessibility
 
-The template meets the automatic checks for WCAG 2.2 AA. `just a11y` runs them, and
-`just a11y SITE` checks your site. These
+The template meets the automatic checks for WCAG 2.2 AA. `just test --a11y` runs them, and
+`just test --a11y <path>` checks your site. These
 checks do not find everything. The content is up to you:
 
 - Write an `alt` text for each image. Say what a person sees, in one sentence. Do not start
@@ -127,7 +127,7 @@ the variant name in the first language. For the same reason, keep the first lang
 ## Publish a site without payment
 
 1. Commit the site and add its `origin`.
-2. Run `just publish SITE`. It pushes the built page to the `pages` branch.
+2. Run `ladae publish`. It pushes the built page to the `pages` branch.
 3. Do this once: serve the branch `pages`, folder `/`.
    - GitHub: **Settings → Pages → Deploy from a branch**.
    - Tangled: **Settings → Sites**. Tangled has no custom domains yet.
@@ -138,11 +138,11 @@ For your own domain on GitHub Pages, set `url` in `site.toml`. The build writes 
 
 A shop is one container. It serves the pages, the API and the admin page. The image is the
 same for all shops and has no products: each minute, the container fetches the `pages`
-branch of the site repository. So `just publish SITE` is enough for a new product or price.
+branch of the site repository. So `ladae publish` is enough for a new product or price.
 
 ```mermaid
 flowchart LR
-  publish[just publish] --> repo[(site repository, pages branch)]
+  publish[ladae publish] --> repo[(site repository, pages branch)]
   repo -->|git, each minute| box
   subgraph box[container]
     pages[8080: pages]
@@ -156,7 +156,7 @@ flowchart LR
 ```
 
 In `site.toml`, set `url` (the address of the pages) and `api` (the address of the API).
-`just serve SITE` then runs the whole shop with fake payments: the orders are at `/admin`,
+`ladae serve` then runs the whole shop with fake payments: the orders are at `/admin`,
 and the mails appear in the terminal.
 
 A buyer with an old page must load it again before the payment, so they always pay the
@@ -174,7 +174,7 @@ price they see. When only the API is down, the pages offer the order by email.
 
 ### Container
 
-ladae is in development. There is no published image yet: `just image` builds it on your
+ladae is in development. There is no published image yet: `just build --image` builds it on your
 machine. Later, `just release` tags the version from `package.json`, and CI on GitHub publishes
 `ghcr.io/bfeitknecht/ladae` for amd64 and arm64. Run one container per shop, with its own
 volume and secrets.

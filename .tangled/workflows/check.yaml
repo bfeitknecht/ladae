@@ -1,3 +1,4 @@
+# The same gates as `just check`, with the tools of flake.lock.
 when:
   - event: push
     branch: "**"
@@ -7,4 +8,6 @@ image: nixos
 
 steps:
   - name: check
-    command: nix --extra-experimental-features "nix-command flakes" develop --command just check a11y
+    command: nix --extra-experimental-features "nix-command flakes" develop --command just check
+  - name: a11y
+    command: nix --extra-experimental-features "nix-command flakes" develop --command just test --a11y

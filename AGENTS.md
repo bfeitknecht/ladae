@@ -1,12 +1,13 @@
 # ladae
 
 One Bun program builds artist sites. Read [docs/design.md](docs/design.md) before you
-change the order flow. Push to `origin` (the knot).
-ladae is in development: version 0.0.0, no release. Do not tag or raise the version
-unless the owner asks.
+change the order flow. Push only to `origin` (the knot). GitHub is a mirror.
+ladae is in development: version 0.0.0, no release. Run `just bump`, `just release`
+and `ladae publish` only on request.
 
 ## Boundaries
 
+- The command line works in the current folder or a given path. `just` is only for ladae itself.
 - `sites/` holds client sites. Each is its own repository. Never commit one here.
 - A site for one client gets its look from its own `style.css`. Put only shared
   styles in `web/`.
@@ -27,6 +28,6 @@ unless the owner asks.
 
 ## Finish
 
-- Run `just fmt`, then `just check a11y`. CI runs the same checks.
+- Run `just fmt`, then `just check`. CI also runs `just test --a11y` (Linux only).
 - Use `just serve` for UI changes. Look at a wide and a narrow screen.
 - Test a cutout change on real photos and note the memory it needs.

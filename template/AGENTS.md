@@ -1,12 +1,13 @@
 # Artist site
 
 This site is built with [ladae](https://tangled.org/0xbf.ch/ladae). `site.toml`,
-`pages/`, `items/` and `style.css` are the whole source. Run the commands in the ladae
-folder. `SITE` is this folder: its name if it is in `ladae/sites/`, else its path.
+`pages/`, `items/` and `style.css` are the whole source. Run the commands in this
+folder. If `ladae` is missing, put `nix run git+https://tangled.org/0xbf.ch/ladae --` in its place.
+Run `ladae publish` only on request.
 
 ## Sort the inbox
 
-1. Run `just inbox SITE`. It prints each new photo, its date and a preview path.
+1. Run `ladae inbox`. It prints each new photo, its date and a preview path.
 2. Open every preview. Group the photos that show the same piece. Close dates help.
    Different colours or sizes of one design are one piece. When you are not sure, ask.
 3. For each piece, make `inbox/<slug>/`. Use `a-z`, `0-9` and single hyphens. Look in
@@ -26,7 +27,7 @@ folder. `SITE` is this folder: its name if it is in `ladae/sites/`, else its pat
    draft = true
    ```
 
-6. Run `just inbox SITE` again. Open each new `items/<slug>/001.webp`. If the cutout is
+6. Run `ladae inbox` again. Open each new `items/<slug>/001.webp`. If the cutout is
    wrong, delete `items/<slug>/`, set `cutout` in the inbox manifest and repeat.
    Try `"isnet-general-use"`, or `false` for flat artwork.
 7. List the pieces with their open questions: price, sizes, edition, material.

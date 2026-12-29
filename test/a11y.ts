@@ -1,6 +1,6 @@
 // Checks every page of a site in Chromium: WCAG 2.2 A and AA with axe, light
 // and dark, no sideways scroll at 320 px. Then the bag of the demo with the
-// keyboard only. Run: just a11y [SITE]
+// keyboard only. Run: just test --a11y [site]
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
