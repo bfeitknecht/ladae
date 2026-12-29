@@ -29,7 +29,8 @@ export function stripePayments(stripe: Stripe): Payments {
       const session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
-          locale: order.lang,
+          // Stripe has no Swiss German.
+          locale: order.lang === "gsw" ? "de" : order.lang,
           client_reference_id: order.id,
           // The page closes after 31 minutes. Stripe's minimum is 30.
           expires_at: Math.floor(Date.now() / 1000) + 31 * 60,

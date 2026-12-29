@@ -17,7 +17,7 @@ const money = (cents: number) => price(cents, lang);
 
 // All languages share one bag. Two shops can share one origin
 // (user.github.io/a and /b), so the key has the root of the site.
-const key = `chauf:${new URL(data.root, location.href).pathname}`;
+const key = `ladae:${new URL(data.root, location.href).pathname}`;
 let left: Record<string, number> = {};
 let bag: Line[] = JSON.parse(localStorage.getItem(key) ?? "[]");
 
@@ -175,10 +175,7 @@ function showBag(message = "") {
   const order = find("#order")!;
   if (!rows.length) {
     lines.replaceChildren();
-    order.replaceChildren(
-      element("p", {}, t.empty),
-      element("a", { className: "action", href: "../" }, t.back),
-    );
+    order.replaceChildren(element("p", {}, t.empty));
     return;
   }
 
@@ -377,7 +374,6 @@ async function returned() {
   find("#order")!.replaceChildren(
     ...(number ? [element("p", {}, `${t.order} ${number}`)] : []),
     element("p", {}, status === "open" ? t.pending : t.paid),
-    element("a", { className: "action", href: "../" }, t.back),
   );
   title.focus();
 }

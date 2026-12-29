@@ -1,8 +1,8 @@
 # Artist site
 
-This site is built with [chauf](https://tangled.org/0xbf.ch/chauf). `site.toml`,
-`pages/`, `items/` and `style.css` are the whole source. Run the commands in the chauf
-folder. `SITE` is this folder: its name if it is in `chauf/sites/`, else its path.
+This site is built with [ladae](https://tangled.org/0xbf.ch/ladae). `site.toml`,
+`pages/`, `items/` and `style.css` are the whole source. Run the commands in the ladae
+folder. `SITE` is this folder: its name if it is in `ladae/sites/`, else its path.
 
 ## Sort the inbox
 

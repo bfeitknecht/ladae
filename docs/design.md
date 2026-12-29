@@ -4,7 +4,7 @@
 
 - **Every site is built the same way.** `just publish` pushes static pages to the `pages`
   branch. Without `api` in `site.toml`, GitHub Pages or Tangled Sites serve them, and orders
-  come by email. With `api`, the chauf container serves them and takes the payment.
+  come by email. With `api`, the ladae container serves them and takes the payment.
 - **One container per shop, one image for all.** Pages, API and admin page are in one
   process. Orders and secrets of two shops never mix.
 - **No products in the image.** The container fetches the published site with git. Pages and
@@ -23,11 +23,11 @@
 - **No passwords.** The admin page has its own port. The proxy checks the login, as for
   the upload page of exhib. The page then checks the name again.
 - **Small parts, not a shop platform.** Medusa, Vendure and Saleor are open source, but
-  need a database server and an admin app for each shop. chauf uses
+  need a database server and an admin app for each shop. ladae uses
   [Hono](https://hono.dev) (HTTP), [Zod](https://zod.dev) (input checks),
   [Nodemailer](https://nodemailer.com) (mail) and the SQLite in Bun.
 - **Stripe takes the payment.** The service is not open source, the library is. Its hosted
-  page needs no buyer account, has TWINT, and keeps card data away from chauf.
+  page needs no buyer account, has TWINT, and keeps card data away from ladae.
   `src/payments.ts` is the only file that makes payments. Another provider needs the
   same two functions and its own webhook.
 - **The server decides.** The browser sends item names and quantities. Prices, stock
@@ -57,7 +57,7 @@ answers 500 and Stripe sends the event again.
 - A script can start many checkouts and reserve all stock for 31 minutes. The reverse
   proxy must limit the rate.
 - One server process per shop. SQLite is on a local disk.
-- The currency is CHF. chauf does not calculate VAT.
+- The currency is CHF. ladae does not calculate VAT.
 - Orders keep names and addresses until you delete the database. Write this in the
   privacy text.
 - A static page cannot count stock.

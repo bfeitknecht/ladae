@@ -8,6 +8,7 @@ import { createAdmin } from "./admin";
 import { createApi } from "./api";
 import { build } from "./build";
 import { catalogue } from "./catalogue";
+import { createEditor } from "./edit";
 import { printMail } from "./mail";
 import { createPages } from "./pages";
 import { testPayments } from "./payments";
@@ -32,6 +33,7 @@ export function preview(dir: string, port: number) {
   };
   let site = load();
   let last = Promise.resolve();
+  let built = 0;
   const app = new Hono();
   if (site.config.api) {
     const options = {
@@ -42,6 +44,7 @@ export function preview(dir: string, port: number) {
     app.route("/api", createApi({ ...options, payments: testPayments() }));
     app.route("/admin", createAdmin(options));
   }
+  app.route("/edit", createEditor(dir));
   app.get("/__build", (c) => c.text(String(version)));
   app.get("*", async (c, next) => {
     const page = c.req.path.endsWith("/");
@@ -50,11 +53,14 @@ export function preview(dir: string, port: number) {
         last = last
           .catch(() => {})
           .then(async () => {
+            if (built === version) return;
+            built = version;
             site = load();
             await build(site, root);
           });
         await last;
       } catch (error) {
+        built = 0;
         return c.text((error as Error).message, 500);
       }
     await next();
@@ -70,7 +76,7 @@ export function preview(dir: string, port: number) {
     hostname: process.env.HOST ?? "127.0.0.1",
     port,
   });
-  console.log(`Open ${server.url}`);
+  console.log(`Open ${server.url}  Edit the texts: ${server.url}edit`);
   if (site.config.api)
     console.log(
       `Orders: ${server.url}admin  Payments are fake. Mails appear here.`,

@@ -184,6 +184,7 @@ export function loadManifest(folder: string, { categories, langs }: Config) {
 const reserved = [
   "api",
   "bag",
+  "edit",
   "items",
   "health",
   "static",
@@ -208,11 +209,13 @@ function loadPages(dir: string, langs: Lang[], lang: Lang): Page[] {
     if (!existsSync(`${dir}/${file}`)) throw Error(`Missing ${file}`);
     const source = readFileSync(`${dir}/${file}`, "utf8");
     const title = /^# (.+)\n/.exec(source);
-    if (!title) throw Error(`${file} must start with "# Title"`);
+    // The text on the start page can stand without a title.
+    if (!title && id !== "home")
+      throw Error(`${file} must start with "# Title"`);
     return {
       id,
-      title: title[1]!.trim(),
-      html: Bun.markdown.html(source.slice(title[0].length)),
+      title: title?.[1]!.trim() ?? "",
+      html: Bun.markdown.html(source.slice(title?.[0].length ?? 0)),
     };
   });
 }

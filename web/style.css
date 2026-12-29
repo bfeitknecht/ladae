@@ -5,7 +5,7 @@
   color-scheme: light dark;
   --ink: light-dark(black, white);
   --paper: light-dark(white, #111);
-  --font: Arial, Helvetica, sans-serif;
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --size: 1.25rem;
   --piece: 17.5rem;
   --gap: 1rem;
@@ -32,6 +32,9 @@ body {
   font: var(--size) / 1.4 var(--font);
   background: var(--paper);
   color: var(--ink);
+  /* macOS draws light text on a dark page too bold. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 h1,
 h2,
@@ -78,9 +81,8 @@ nav,
   flex-wrap: wrap;
   gap: 0 calc(var(--gap) * 1.5);
 }
-header h1,
-header > #brand {
-  margin-right: auto;
+header {
+  justify-content: space-between;
 }
 header a,
 .line a {
@@ -127,15 +129,6 @@ img {
   object-fit: contain;
   width: 100%;
   height: 100%;
-}
-/* The tilt of hueremichi.com. */
-.grid a:is(:hover, :focus-visible) img {
-  transform: rotate(5deg);
-}
-@media (prefers-reduced-motion: reduce) {
-  .grid a img {
-    transform: none !important;
-  }
 }
 .intro {
   padding-top: calc(var(--gap) * 2);

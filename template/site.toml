@@ -1,4 +1,4 @@
-name = "atelier chauf"
+name = "atelier ladae"
 email = "studio@example.com"
 
 # The first language is at the root, the others are at /en/ and so on.
@@ -19,7 +19,7 @@ footer = { de = "Offen, wenn das Licht brennt", en = "Open when the light is on"
 # url = "https://shop.example.com"
 
 # Without api, the order is a draft in the buyer's email app. With api, buyers pay
-# online and the stock counts itself. This needs url and the chauf container.
+# online and the stock counts itself. This needs url and the ladae container.
 # api = "https://api.example.com/shop"
 
 # Next to the mail link in the footer: socials, other sites.

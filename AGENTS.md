@@ -1,8 +1,8 @@
-# chauf
+# ladae
 
 One Bun program builds artist sites. Read [docs/design.md](docs/design.md) before you
 change the order flow. Push to `origin` (the knot).
-chauf is in development: version 0.0.0, no release. Do not tag or raise the version
+ladae is in development: version 0.0.0, no release. Do not tag or raise the version
 unless the owner asks.
 
 ## Boundaries
@@ -10,6 +10,8 @@ unless the owner asks.
 - `sites/` holds client sites. Each is its own repository. Never commit one here.
 - A site for one client gets its look from its own `style.css`. Put only shared
   styles in `web/`.
+- ladae stays minimal: no effects, no motion, no colors, contrast for WCAG AA. A site adds
+  its own look.
 - The page must work from any sub-path without a server. Use relative addresses.
 - The image has no products. Put what the API needs in `src/catalogue.ts`.
 - The pages must stay useful when the API is down.

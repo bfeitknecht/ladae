@@ -35,9 +35,10 @@ The first use downloads the model to `.cache/models`. Photos stay on your machin
 
 ## Languages
 
-`langs = ["de", "en"]` in `site.toml` sets the languages: `de`, `en`, `fr`, `it`. The first
+`langs = ["de", "en"]` in `site.toml` sets the languages: `de`, `en`, `fr`, `it` and
+`gsw` (Swiss German). The first
 one is at the root of the site, the others are at `/en/` and so on. Each page links to
-the same page in the other languages. chauf does not redirect by browser language.
+the same page in the other languages. ladae does not redirect by browser language.
 
 A text is one string for all languages, or a table:
 
@@ -103,14 +104,16 @@ the variant name in the first language. For the same reason, keep the first lang
 - `pages/<name>.<lang>.md` starts with `# Title` and gets a link in the header, for
   example `pages/about.de.md`. `pages/legal.<lang>.md` goes in the footer. HTML in these
   files is not filtered.
-- `pages/home.<lang>.md` is special: its title and text go above the pieces on the start page.
+- `pages/home.<lang>.md` is special: its text goes above the pieces on the start page. It can
+  start with a title. Without this file, there is no text.
+- `just serve SITE` has an editor at `/edit`: every text, one column per language.
 - The files in `static/` go to the site as they are, for example fonts for `style.css`.
 - The footer shows the mail link, `[[links]]`, the name, `footer`, the legal page and the
   sitemap. `[[links]]` and `footer` in `site.toml` are optional.
 - `pages/legal.*.md` is a draft for a static site in Switzerland. Fill in the `[brackets]`.
   Have it checked by a person who knows the law. A shop with payment needs [more](#privacy).
 - The site is light or dark, as the system of the visitor. Give each color two values.
-- `style.css` in the site comes after the chauf styles. Start with the variables:
+- `style.css` in the site comes after the ladae styles. Start with the variables:
 
 ```css
 :root {
@@ -171,9 +174,9 @@ price they see. When only the API is down, the pages offer the order by email.
 
 ### Container
 
-chauf is in development. There is no published image yet: `just image` builds it on your
+ladae is in development. There is no published image yet: `just image` builds it on your
 machine. Later, `just release` tags the version from `package.json`, and CI on GitHub publishes
-`ghcr.io/bfeitknecht/chauf` for amd64 and arm64. Run one container per shop, with its own
+`ghcr.io/bfeitknecht/ladae` for amd64 and arm64. Run one container per shop, with its own
 volume and secrets.
 
 | Variable                | Value                                                                                          |

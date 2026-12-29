@@ -128,7 +128,26 @@ export async function render(
         <body>
           <a class="skip" href="#main">${t.skip}</a>
           <header>
-            ${path ? brand : html`<h1>${brand}</h1>`}
+            <div>
+              ${path ? brand : html`<h1>${brand}</h1>`}
+              ${
+                config.langs.length > 1
+                  ? html`<nav id="langs" aria-label="${t.language}">
+                      ${config.langs.map(
+                        (other) =>
+                          html`<a
+                            href="${root}${prefix(config.langs, other)}${path}"
+                            lang="${other}"
+                            hreflang="${other}"
+                            aria-label="${other}, ${languages[other]}"
+                            ${other === lang ? raw('aria-current="true"') : ""}
+                            >${other}</a
+                          >`,
+                      )}
+                    </nav>`
+                  : ""
+              }
+            </div>
             <nav aria-label="${t.pages}">
               ${pages.filter((p) => p.id !== "legal").map(link)}
               ${
@@ -139,22 +158,6 @@ export async function render(
                   : ""
               }
             </nav>
-            ${
-              config.langs.length > 1
-                ? html`<nav aria-label="${t.language}">
-                    ${config.langs.map(
-                      (other) =>
-                        html`<a
-                          href="${root}${prefix(config.langs, other)}${path}"
-                          lang="${other}"
-                          hreflang="${other}"
-                          ${other === lang ? raw('aria-current="true"') : ""}
-                          >${languages[other]}</a
-                        >`,
-                    )}
-                  </nav>`
-                : ""
-            }
           </header>
           ${
             sells
@@ -197,7 +200,7 @@ export async function render(
       ${
         intro
           ? html`<div class="intro">
-              <h2>${intro.title}</h2>
+              ${intro.title ? html`<h2>${intro.title}</h2>` : ""}
               <div class="page">${raw(intro.html)}</div>
             </div>`
           : ""
@@ -319,7 +322,6 @@ export async function render(
                 >`
               : ""
           }
-          <a class="action" href="${root}${folder}">${t.back}</a>
         </div>
         <div class="images">
           ${item.images.map(

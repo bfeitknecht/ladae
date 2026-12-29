@@ -12,15 +12,15 @@ import { $ } from "bun";
 
 let temp: string;
 let site: string;
-const chauf = (...args: string[]) =>
+const ladae = (...args: string[]) =>
   $`bun ${import.meta.dir}/../src/cli.ts ${args}`.cwd(temp).quiet().nothrow();
 const files = (path: string) =>
   Array.from(new Bun.Glob("**/*").scanSync({ cwd: path, dot: true })).sort();
 
 beforeEach(async () => {
-  temp = mkdtempSync(`${tmpdir()}/chauf-`);
+  temp = mkdtempSync(`${tmpdir()}/ladae-`);
   site = `${temp}/my-shop`;
-  const made = await chauf("new", "./my-shop", 'Zoë "Z" $& Co');
+  const made = await ladae("new", "./my-shop", 'Zoë "Z" $& Co');
   expect(made.stderr.toString()).toBe("");
 });
 afterEach(() => rmSync(temp, { recursive: true }));
@@ -33,12 +33,12 @@ function add(folder: string, manifest: string) {
 test("new makes an empty site that builds", async () => {
   expect(existsSync(`${site}/.git`)).toBe(true);
   expect(files(`${site}/items`)).toEqual([]);
-  expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
+  expect((await ladae("build", "./my-shop")).exitCode).toBe(0);
   expect(readFileSync(`${site}/public/index.html`, "utf8")).toContain(
     "<title>Zoë &quot;Z&quot; $&amp; Co</title>",
   );
-  expect((await chauf("new", "./my-shop")).exitCode).toBe(1);
-  expect((await chauf("new", "./My Shop")).exitCode).toBe(1);
+  expect((await ladae("new", "./my-shop")).exitCode).toBe(1);
+  expect((await ladae("new", "./My Shop")).exitCode).toBe(1);
 });
 
 test("inbox previews loose photos and imports sorted folders", async () => {
@@ -48,7 +48,7 @@ test("inbox previews loose photos and imports sorted folders", async () => {
   // A location in the photo must not reach the site.
   await $`magick -size 20x30 xc:blue -set comment SECRET ${site}/inbox/print/a.jpg`;
   await $`magick -size 20x30 xc:blue ${site}/inbox/IMG_1.jpg`;
-  const run = await chauf("inbox", "./my-shop");
+  const run = await ladae("inbox", "./my-shop");
   expect(run.exitCode).toBe(1);
   expect(run.stderr.toString()).toContain("broken");
   expect(run.stdout.toString()).toContain("inbox/IMG_1.jpg");
@@ -68,8 +68,8 @@ test("inbox previews loose photos and imports sorted folders", async () => {
     'title = "</script>Edited"\n',
   );
   rmSync(`${site}/inbox/broken`, { recursive: true });
-  expect((await chauf("inbox", "./my-shop")).exitCode).toBe(0);
-  expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
+  expect((await ladae("inbox", "./my-shop")).exitCode).toBe(0);
+  expect((await ladae("build", "./my-shop")).exitCode).toBe(0);
   const html = readFileSync(`${site}/public/index.html`, "utf8");
   expect(html).toContain("\\u003c/script>Edited");
   expect(html).toContain("&lt;/script&gt;Edited");
@@ -84,7 +84,7 @@ test("inbox previews loose photos and imports sorted folders", async () => {
 test("build leaves drafts out and names a manifest error", async () => {
   add("items/idea", 'title = "Idea"\ndraft = true\n');
   await $`magick -size 20x20 xc:red ${site}/items/idea/001.png`;
-  expect((await chauf("build", "./my-shop")).stdout.toString()).toContain(
+  expect((await ladae("build", "./my-shop")).stdout.toString()).toContain(
     "Built 0 items",
   );
   for (const wrong of [
@@ -99,7 +99,7 @@ test("build leaves drafts out and names a manifest error", async () => {
     'cents = 1\nvariants = [{ name = "S" }, { name = "S" }]',
   ]) {
     add("items/idea", `title = "Idea"\n${wrong}\n`);
-    const run = await chauf("build", "./my-shop");
+    const run = await ladae("build", "./my-shop");
     expect(run.exitCode).toBe(1);
     expect(run.stderr.toString()).toContain("idea/manifest.toml");
   }
@@ -114,25 +114,25 @@ test("publish adds commits to the pages branch only", async () => {
   const count = async () =>
     Number(await $`git -C ${temp}/remote.git rev-list --count pages`.text());
 
-  const first = await chauf("publish", "./my-shop");
+  const first = await ladae("publish", "./my-shop");
   expect(first.stderr.toString()).toContain("legal.de.md still has");
   expect(await count()).toBe(1);
   const published =
     await $`git -C ${temp}/remote.git ls-tree -r --name-only pages`.text();
   expect(published).toContain("en/about/index.html");
   expect(published).not.toContain("site.toml");
-  expect((await chauf("publish", "./my-shop")).stdout.toString()).toContain(
+  expect((await ladae("publish", "./my-shop")).stdout.toString()).toContain(
     "up to date",
   );
   const config = `${site}/site.toml`;
   writeFileSync(config, readFileSync(config, "utf8").replace("Small", "Tiny"));
-  await chauf("publish", "./my-shop");
+  await ladae("publish", "./my-shop");
   expect(await count()).toBe(2);
   // The index and the branch of the site stay as they were.
   expect(await $`git diff --cached --name-only`.cwd(site).text()).toBe("");
 
   rmSync(`${site}/.git`, { recursive: true });
-  expect((await chauf("publish", "./my-shop")).exitCode).toBe(1);
+  expect((await ladae("publish", "./my-shop")).exitCode).toBe(1);
 });
 
 test("every language gets its own pages", async () => {
@@ -153,7 +153,7 @@ test("every language gets its own pages", async () => {
       'url = "https://example.com"',
     ),
   );
-  expect((await chauf("build", "./my-shop")).stderr.toString()).toBe("");
+  expect((await ladae("build", "./my-shop")).stderr.toString()).toBe("");
   const read = (path: string) =>
     readFileSync(`${site}/public/${path}index.html`, "utf8");
   expect(read("items/cup/")).toContain('<html lang="de">');
@@ -174,7 +174,7 @@ test("every language gets its own pages", async () => {
     config,
     readFileSync(config, "utf8").replace('["de", "en"]', '["de"]'),
   );
-  expect((await chauf("build", "./my-shop")).exitCode).toBe(0);
+  expect((await ladae("build", "./my-shop")).exitCode).toBe(0);
   expect(existsSync(`${site}/public/en`)).toBe(false);
   expect(read("")).not.toContain("English");
 });

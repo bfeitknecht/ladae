@@ -22,7 +22,7 @@ export async function publish(dir: string, out: string) {
   const parent = remote.text().split("\t")[0]!.trim();
   if (parent) await $`git fetch -q origin refs/heads/pages`.cwd(dir);
 
-  const temp = mkdtempSync(`${tmpdir()}/chauf-`);
+  const temp = mkdtempSync(`${tmpdir()}/ladae-`);
   try {
     const env = {
       ...process.env,

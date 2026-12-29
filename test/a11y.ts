@@ -12,7 +12,7 @@ import { loadSite } from "../src/site";
 
 const demo = resolve(import.meta.dir, "../template");
 const site = process.argv[2] ? resolve(process.argv[2]) : demo;
-const out = mkdtempSync(`${tmpdir()}/chauf-`);
+const out = mkdtempSync(`${tmpdir()}/ladae-`);
 const app = new Hono().get("*", serveStatic({ root: out }));
 const server = Bun.serve({ port: 0, fetch: app.fetch });
 const browser = await puppeteer.launch({
@@ -60,10 +60,16 @@ try {
         "best-practice",
       ];
       const { violations } = await axe.run({ runOnly: tags });
-      return violations.map(
-        (v) =>
-          `${v.id}: ${v.help}\n    ${v.nodes.map((n) => n.html).join("\n    ")}`,
-      );
+      // WCAG 1.4.3 exempts a brand name from the contrast rule. Nothing else.
+      for (const v of violations)
+        if (v.id === "color-contrast")
+          v.nodes = v.nodes.filter((n) => !n.html.startsWith('<a id="brand"'));
+      return violations
+        .filter((v) => v.nodes.length)
+        .map(
+          (v) =>
+            `${v.id}: ${v.help}\n    ${v.nodes.map((n) => n.html).join("\n    ")}`,
+        );
     });
     problems.push(...found.map((text) => `${name} ${text}`));
     const wide = await page.evaluate(

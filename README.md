@@ -1,4 +1,4 @@
-# chauf
+# ladae
 
 Shops and portfolios for artists. The page is a grid of cutouts without names.
 Select a piece to see the name, the price and more photos. Buyers need no
@@ -14,7 +14,7 @@ flowchart LR
   items --> build[just build] --> page[static pages, one set per language]
   page -->|just publish| branch[(pages branch)]
   branch --> static[GitHub Pages, Tangled Sites: order by email]
-  branch --> shop[chauf container: stock, payment, orders]
+  branch --> shop[ladae container: stock, payment, orders]
 ```
 
 ## Start
@@ -22,11 +22,11 @@ flowchart LR
 ```sh
 just serve                              # the demo, http://127.0.0.1:8080
 just new irene-merz "Atelier Irène Merz"   # a site in sites/irene-merz
-just new ../irene-merz                # or next to chauf
+just new ../irene-merz                # or next to ladae
 just serve irene-merz
 ```
 
-Each site is a git repository of its own. chauf ignores `sites/`.
+Each site is a git repository of its own. ladae ignores `sites/`.
 In a site, edit `site.toml`, `pages/*.md` and `style.css`.
 
 ## Choose how to sell
@@ -34,7 +34,7 @@ In a site, edit `site.toml`, `pages/*.md` and `style.css`.
 | `api` in `site.toml` | Order                                        | Stock              | Hosting                       |
 | -------------------- | -------------------------------------------- | ------------------ | ----------------------------- |
 | Not set              | A draft in the buyer's email app. You reply. | You set it by hand | GitHub Pages or Tangled Sites |
-| An address           | Guest checkout with payment (cards, TWINT).  | The shop counts it | The chauf container           |
+| An address           | Guest checkout with payment (cards, TWINT).  | The shop counts it | The ladae container           |
 
 `just publish SITE` updates both. The container image is the same for all shops and has no
 products in it.

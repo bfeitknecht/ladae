@@ -14,7 +14,7 @@ import { publish } from "./publish";
 import { loadSite, slug } from "./site";
 
 const root = resolve(import.meta.dir, "..");
-const usage = `chauf <command> <site>
+const usage = `ladae <command> <site>
 
   new <site> [name]            make a site from the template
   inbox <site>                 list new photos, turn sorted folders into items

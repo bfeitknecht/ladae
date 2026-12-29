@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "chauf",
+      "name": "ladae",
       "dependencies": {
         "@hono/bun": "^1.0.3",
         "hono": "^5.0.6",

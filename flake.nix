@@ -1,6 +1,6 @@
 {
   # The tools for this repository: `nix develop`, or direnv (`.envrc`).
-  description = "chauf: shops and portfolios for artists";
+  description = "ladae: shops and portfolios for artists";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

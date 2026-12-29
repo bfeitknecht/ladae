@@ -55,7 +55,7 @@ let mailWorks: boolean;
 let client: Stripe;
 
 beforeEach(() => {
-  root = mkdtempSync(`${tmpdir()}/chauf-`);
+  root = mkdtempSync(`${tmpdir()}/ladae-`);
   mails = [];
   requests = [];
   stripeStatus = 200;

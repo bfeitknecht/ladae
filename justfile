@@ -1,7 +1,7 @@
 # The commands for this repository. SITE is a name in sites/, "template" (the
 # demo), or a path with a slash.
 
-chauf := "bun " + justfile_directory() / "src/cli.ts"
+ladae := "bun " + justfile_directory() / "src/cli.ts"
 
 # List the recipes
 default:
@@ -10,35 +10,35 @@ default:
 _deps:
     @bun install --frozen-lockfile --silent
 
-# Make a site in sites/SITE, or next to chauf with ../SITE. NAME is the title: just new irene-merz "Atelier Irène Merz"
+# Make a site in sites/SITE, or next to ladae with ../SITE. NAME is the title: just new irene-merz "Atelier Irène Merz"
 [positional-arguments]
 new site name="": _deps
-    @{{ chauf }} new "$1" "$2"
+    @{{ ladae }} new "$1" "$2"
 
 # Preview a site with drafts and test payments and live reload on http://127.0.0.1:8080
 [arg("port", long)]
 [positional-arguments]
 serve site="template" port="8080": _deps
-    @{{ chauf }} serve "$1" "$2"
+    @{{ ladae }} serve "$1" "$2"
 
 # Show the new photos, and turn the sorted inbox folders into items
 [positional-arguments]
 inbox site: _deps
-    @{{ chauf }} inbox "$1"
+    @{{ ladae }} inbox "$1"
 
 # Write the static site to SITE/public
 [positional-arguments]
 build site="template": _deps
-    @{{ chauf }} build "$1"
+    @{{ ladae }} build "$1"
 
 # Build and push to the pages branch of the site repository
 [positional-arguments]
 publish site: _deps
-    @{{ chauf }} publish "$1"
+    @{{ ladae }} publish "$1"
 
 # Build the image for the local architecture (smoke test before a release).
 image:
-    docker buildx build --load -t chauf:dev .
+    docker buildx build --load -t ladae:dev .
 
 # Tag vX.Y.Z from package.json and push (CI on GitHub publishes the image). --check only validates.
 release *flags:
@@ -55,7 +55,7 @@ release *flags:
     if [[ "{{ flags }}" == *--check* ]]; then echo "$tag is ready"; exit 0; fi
     git tag -a "$tag" -m "Release $version"
     git push origin "$tag"
-    echo "release: pushed $tag; CI publishes ghcr.io/bfeitknecht/chauf"
+    echo "release: pushed $tag; CI publishes ghcr.io/bfeitknecht/ladae"
 
 # Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
