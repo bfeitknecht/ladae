@@ -30,6 +30,8 @@ body {
   margin: 0;
   padding: var(--gap);
   font: var(--size) / 1.4 var(--font);
+  /* A long word must not stick out of a narrow screen. */
+  overflow-wrap: break-word;
   background: var(--paper);
   color: var(--ink);
   /* macOS draws light text on a dark page too bold. */
