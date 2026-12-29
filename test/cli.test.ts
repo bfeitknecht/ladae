@@ -141,6 +141,18 @@ test("every language gets its own pages", async () => {
     'title = { de = "Tasse", en = "Cup" }\nalt = [{ de = "Rot", en = "Red" }]\ncents = 4000\n',
   );
   await $`magick -size 20x20 xc:red ${site}/items/cup/001.png`;
+  for (const lang of ["de", "en"])
+    writeFileSync(`${site}/pages/home.${lang}.md`, "# Hallo Welt\n\nText\n");
+  mkdirSync(`${site}/static`);
+  writeFileSync(`${site}/static/a.txt`, "a");
+  const config = `${site}/site.toml`;
+  writeFileSync(
+    config,
+    readFileSync(config, "utf8").replace(
+      /^# url = .*$/m,
+      'url = "https://example.com"',
+    ),
+  );
   expect((await chauf("build", "./my-shop")).stderr.toString()).toBe("");
   const read = (path: string) =>
     readFileSync(`${site}/public/${path}index.html`, "utf8");
@@ -150,8 +162,14 @@ test("every language gets its own pages", async () => {
   expect(read("en/items/cup/")).toContain('alt="Red"');
   expect(read("en/items/cup/")).toContain('src="../../../items/cup/001.png"');
 
+  expect(readFileSync(`${site}/public/sitemap.xml`, "utf8")).toContain(
+    "<loc>https://example.com/en/items/cup/</loc>",
+  );
+  expect(read("")).toContain("Hallo Welt");
+  expect(existsSync(`${site}/public/home`)).toBe(false);
+  expect(existsSync(`${site}/public/static/a.txt`)).toBe(true);
+
   // One language less: the pages go, nothing else has to change.
-  const config = `${site}/site.toml`;
   writeFileSync(
     config,
     readFileSync(config, "utf8").replace('["de", "en"]', '["de"]'),

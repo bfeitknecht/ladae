@@ -1,6 +1,6 @@
-// Checks every page of the demo in Chromium: WCAG 2.2 A and AA with axe, no
-// sideways scroll at 320 px, and the bag with the keyboard only.
-// Run: just a11y
+// Checks every page of a site in Chromium: WCAG 2.2 A and AA with axe, light
+// and dark, no sideways scroll at 320 px. Then the bag of the demo with the
+// keyboard only. Run: just a11y [SITE]
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -10,6 +10,8 @@ import puppeteer from "puppeteer-core";
 import { build } from "../src/build";
 import { loadSite } from "../src/site";
 
+const demo = resolve(import.meta.dir, "../template");
+const site = process.argv[2] ? resolve(process.argv[2]) : demo;
 const out = mkdtempSync(`${tmpdir()}/chauf-`);
 const app = new Hono().get("*", serveStatic({ root: out }));
 const server = Bun.serve({ port: 0, fetch: app.fetch });
@@ -21,7 +23,7 @@ const problems: string[] = [];
 const check = (ok: boolean, text: string) => ok || problems.push(text);
 
 try {
-  await build(loadSite(resolve(import.meta.dir, "../template")), out);
+  await build(loadSite(site), out);
   const paths = Array.from(new Bun.Glob("**/index.html").scanSync(out))
     .map((file) => file.replace(/index\.html$/, ""))
     .sort();
@@ -70,7 +72,13 @@ try {
     check(wide <= 0, `${name} scrolls sideways by ${wide}px`);
   }
 
-  for (const width of [1280, 320]) {
+  for (const [width, scheme] of [
+    [1280, "light"],
+    [320, "dark"],
+  ] as const) {
+    await page.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: scheme },
+    ]);
     await page.setViewport({ width, height: 800 });
     for (const path of paths) {
       await go(path);
@@ -78,50 +86,60 @@ try {
     }
   }
 
-  // Keyboard only: buy a shirt, add one more, remove it.
-  const focus = () =>
-    page.evaluate(
-      () =>
-        document.activeElement?.getAttribute("aria-label") ??
-        document.activeElement?.textContent?.trim() ??
-        "",
-    );
-  async function tabTo(text: string) {
-    for (let i = 0; i < 40; i++) {
-      await page.keyboard.press("Tab");
-      if ((await focus()).startsWith(text)) return;
+  if (site === demo) {
+    // Keyboard only: buy a shirt, add one more, remove it.
+    const focus = () =>
+      page.evaluate(
+        () =>
+          document.activeElement?.getAttribute("aria-label") ??
+          document.activeElement?.textContent?.trim() ??
+          "",
+      );
+    async function tabTo(text: string) {
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press("Tab");
+        if ((await focus()).startsWith(text)) return;
+      }
+      throw Error(`Tab does not reach "${text}"`);
     }
-    throw Error(`Tab does not reach "${text}"`);
+    const status = () =>
+      page.$eval("#status", (node) => node.textContent ?? "");
+    await go("en/items/03-bloom/");
+    await page.keyboard.press("Tab");
+    check(
+      (await focus()) === "Skip to content",
+      "The first Tab must reach the skip link",
+    );
+    await tabTo("Add to bag");
+    await page.keyboard.press("Enter");
+    check(
+      (await focus()) === "Bag",
+      "The small bag must open with the focus on its title",
+    );
+    await audit("/en/items/03-bloom/ with the small bag");
+    await tabTo("Checkout");
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "networkidle0" }),
+      page.keyboard.press("Enter"),
+    ]);
+    await audit("/en/bag/ with a piece");
+    await tabTo("One more");
+    await page.keyboard.press("Enter");
+    check(
+      (await focus()).startsWith("One more"),
+      "The focus must stay on the button",
+    );
+    check(
+      (await status()).includes("Bloom tee, S: 2"),
+      `Wrong status: ${await status()}`,
+    );
+    await tabTo("Remove");
+    await page.keyboard.press("Enter");
+    check(
+      (await focus()) === "Bag",
+      "After the last piece the focus goes to the title",
+    );
   }
-  const status = () => page.$eval("#status", (node) => node.textContent ?? "");
-  await go("en/items/03-bloom/");
-  await page.keyboard.press("Tab");
-  check(
-    (await focus()) === "Skip to content",
-    "The first Tab must reach the skip link",
-  );
-  await tabTo("Add to bag");
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: "networkidle0" }),
-    page.keyboard.press("Enter"),
-  ]);
-  await audit("/en/bag/ with a piece");
-  await tabTo("One more");
-  await page.keyboard.press("Enter");
-  check(
-    (await focus()).startsWith("One more"),
-    "The focus must stay on the button",
-  );
-  check(
-    (await status()).includes("Bloom tee, S: 2"),
-    `Wrong status: ${await status()}`,
-  );
-  await tabTo("Remove");
-  await page.keyboard.press("Enter");
-  check(
-    (await focus()) === "Bag",
-    "After the last piece the focus goes to the title",
-  );
   console.log(`Checked ${paths.length} pages.`);
 } finally {
   await browser.close();

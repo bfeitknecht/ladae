@@ -71,12 +71,12 @@ lint: _deps
 test: _deps
     bun test
 
-# Check the demo pages in Chromium: WCAG 2.2 AA, narrow screens, keyboard (Linux only)
-a11y: _deps
+# Check a site in Chromium: WCAG 2.2 AA, light and dark, narrow screens, keyboard (Linux only)
+a11y site="": _deps
     #!/usr/bin/env bash
     set -euo pipefail
     chromium="$(nix --extra-experimental-features "nix-command flakes" build --inputs-from . --no-link --print-out-paths nixpkgs#chromium | head -1)"
-    CHROMIUM="$chromium/bin/chromium" bun test/a11y.ts
+    CHROMIUM="$chromium/bin/chromium" bun test/a11y.ts {{ if site == "" { "" } else if site =~ "/" { site } else { "sites/" + site } }}
 
 # What CI runs, except a11y: format check, lint, tests, build
 check: (fmt "--check") lint test build

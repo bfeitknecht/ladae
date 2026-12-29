@@ -18,6 +18,8 @@ export type Data = Pick<View, "lang" | "shipping" | "categories"> & {
   api?: string;
   /** The version of the catalogue. */
   version: string;
+  /** The piece that this page shows. */
+  item?: string;
   items: Item[];
 };
 
@@ -33,7 +35,7 @@ type Content = {
   title?: string;
   description?: string;
   image?: string;
-  items: Item[];
+  item?: string;
   main: ReturnType<typeof html>;
 };
 
@@ -44,7 +46,10 @@ export async function render(
   version: string,
 ): Promise<Map<string, string>> {
   const { config } = site;
-  const { lang, items, pages } = view;
+  const { lang, items } = view;
+  // "home" is the text above the pieces, "legal" goes in the footer.
+  const intro = view.pages.find((p) => p.id === "home");
+  const pages = view.pages.filter((p) => p !== intro);
   const t = strings[lang];
   const goods = catalogue(site);
   const folder = prefix(config.langs, lang);
@@ -73,7 +78,8 @@ export async function render(
       version: goods.version,
       shipping: view.shipping,
       categories: view.categories,
-      items: content.items,
+      item: content.item,
+      items,
     };
     const brand = html`<a id="brand" href="${home}" ${here("")}
       >${config.name}</a
@@ -83,6 +89,7 @@ export async function render(
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
+          <meta name="color-scheme" content="light dark" />
           <title>${heading}</title>
           <meta name="description" content="${description}" />
           <meta property="og:title" content="${heading}" />
@@ -126,7 +133,7 @@ export async function render(
               ${pages.filter((p) => p.id !== "legal").map(link)}
               ${
                 sells
-                  ? html`<a href="${home}bag/" ${here("bag/")}
+                  ? html`<a id="bag" href="${home}bag/" ${here("bag/")}
                       >${t.bag} <span id="count" class="js"></span
                     ></a>`
                   : ""
@@ -149,10 +156,35 @@ export async function render(
                 : ""
             }
           </header>
+          ${
+            sells
+              ? html`<div
+                  id="panel"
+                  class="js"
+                  popover
+                  role="dialog"
+                  aria-labelledby="panel-title"
+                >
+                  <h2 id="panel-title" tabindex="-1">${t.bag}</h2>
+                  <ul id="panel-lines"></ul>
+                  <a class="action" href="${home}bag/">${t.checkout}</a>
+                </div>`
+              : ""
+          }
           ${main}
           <footer>
-            <a href="mailto:${config.email}">${config.email}</a>
-            ${pages.filter((p) => p.id === "legal").map(link)}
+            <p>
+              <a href="mailto:${config.email}">${t.mail}</a>${view.links.map(
+                ({ name, url }) => html` / <a href="${url}">${name}</a>`,
+              )}
+            </p>
+            <p class="text">
+              ${config.name}${view.footer ? `\n${view.footer}` : ""}
+            </p>
+            <p>
+              ${pages.filter((p) => p.id === "legal").map(link)}
+              ${url ? html`<a href="${root}sitemap.xml">${t.sitemap}</a>` : ""}
+            </p>
           </footer>
         </body>
       </html>`;
@@ -161,8 +193,15 @@ export async function render(
 
   await add({
     path: "",
-    items,
     main: html`<main id="main" tabindex="-1">
+      ${
+        intro
+          ? html`<div class="intro">
+              <h2>${intro.title}</h2>
+              <div class="page">${raw(intro.html)}</div>
+            </div>`
+          : ""
+      }
       <div
         id="categories"
         class="js"
@@ -205,7 +244,7 @@ export async function render(
       title: item.title,
       description: item.description,
       image: `items/${item.id}/${item.images[0]!.file}`,
-      items: [item],
+      item: item.id,
       main: html`<main id="main" class="split" tabindex="-1">
         <div class="order">
           <h1>${item.title}</h1>
@@ -216,7 +255,7 @@ export async function render(
           }
           ${
             variants.length === 1 && !variants[0]!.name
-              ? html`<p>${price(variants[0]!.cents, lang)}</p>`
+              ? html`<p class="price">${price(variants[0]!.cents, lang)}</p>`
               : ""
           }
           ${
@@ -300,8 +339,7 @@ export async function render(
     await add({
       path: `${page.id}/`,
       title: page.title,
-      items: [],
-      main: html`<main id="main" tabindex="-1">
+      main: html`<main id="main" data-page="${page.id}" tabindex="-1">
         <h1>${page.title}</h1>
         <div class="page">${raw(page.html)}</div>
       </main>`,
@@ -311,7 +349,6 @@ export async function render(
     await add({
       path: "bag/",
       title: t.bag,
-      items,
       main: html`<main id="main" class="split" tabindex="-1">
         <h1 id="title" tabindex="-1">${t.bag}</h1>
         <ul id="lines" role="list"></ul>

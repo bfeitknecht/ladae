@@ -98,7 +98,7 @@ function markSoldOut() {
 }
 
 function showAdd(form: HTMLFormElement) {
-  const item = items[0]!;
+  const item = items.find((i) => i.id === data.item)!;
   const select = find<HTMLSelectElement>("#variant");
   for (const [i, option] of [...(select?.options ?? [])].entries()) {
     const none = !available(item, item.variants[i]!);
@@ -118,19 +118,59 @@ function showAdd(form: HTMLFormElement) {
     if (!line) bag.push({ item: item.id, variant: variant.id, quantity: 1 });
     else if (line.quantity < available(item, variant)) line.quantity++;
     save();
-    location.href = "../../bag/";
+    showPanel();
   };
 }
 
-function showBag(message = "") {
+/** The lines of the bag. The catalogue can change between two visits. */
+function readBag() {
   const rows = bag.flatMap((line) => {
     const item = items.find((i) => i.id === line.item);
     const variant = item?.variants.find((v) => v.id === line.variant);
     return item && variant ? [{ line, item, variant }] : [];
   });
-  // The catalogue can change between two visits.
   bag = rows.map((r) => r.line);
   save();
+  return rows;
+}
+type Row = ReturnType<typeof readBag>[number];
+
+const name = (r: Row) =>
+  [r.item.title, r.variant.name].filter(Boolean).join(", ");
+
+/** The small bag that opens over the page. */
+function showPanel() {
+  const rows = readBag();
+  find("#panel-lines")!.replaceChildren(
+    ...rows.map((r) => {
+      const remove = element("button", {
+        type: "button",
+        textContent: t.remove,
+        ariaLabel: `${t.remove}: ${name(r)}`,
+      });
+      remove.onclick = () => {
+        bag = bag.filter((line) => line !== r.line);
+        showPanel();
+      };
+      return element(
+        "li",
+        {},
+        `${r.line.quantity} × ${name(r)}`,
+        element("br"),
+        `${money(r.variant.cents * r.line.quantity)} `,
+        remove,
+      );
+    }),
+    ...(rows.length ? [] : [element("li", {}, t.empty)]),
+  );
+  find("#panel .action")!.hidden = !rows.length;
+  const panel = find("#panel")!;
+  if (!panel.matches(":popover-open")) panel.showPopover();
+  find("#panel-title")!.focus();
+}
+
+function showBag(message = "") {
+  const rows = readBag();
   const lines = find("#lines")!;
   const order = find("#order")!;
   if (!rows.length) {
@@ -142,8 +182,6 @@ function showBag(message = "") {
     return;
   }
 
-  const name = (r: (typeof rows)[number]) =>
-    [r.item.title, r.variant.name].filter(Boolean).join(", ");
   const sum = rows.reduce((n, r) => n + r.variant.cents * r.line.quantity, 0);
 
   lines.replaceChildren(
@@ -215,7 +253,7 @@ function showBag(message = "") {
     ].join("\n");
     const copy = element("button", {
       type: "button",
-      className: "action",
+      className: "link",
       textContent: t.copy,
     });
     copy.onclick = () =>
@@ -232,9 +270,19 @@ function showBag(message = "") {
         },
         t.emailOrder,
       ),
-      element("p", {}, t.emailHint),
-      element("p", {}, `${t.emailCopy} ${data.email}.`),
-      copy,
+      element(
+        "p",
+        {},
+        ...t.emailOr
+          .split(/(\{\w+\})/)
+          .map((part) =>
+            part === "{copy}"
+              ? copy
+              : part === "{mail}"
+                ? element("a", { href: `mailto:${data.email}` }, data.email)
+                : part,
+          ),
+      ),
     );
   }
   select.onchange = () => {
@@ -335,6 +383,16 @@ async function returned() {
 }
 
 save();
+const bagLink = find<HTMLAnchorElement>("#bag");
+if (bagLink && !find("#lines")) {
+  bagLink.setAttribute("aria-haspopup", "dialog");
+  bagLink.onclick = (event) => {
+    // Without pieces, or in a new tab, it is a normal link.
+    if (!bag.length || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    showPanel();
+  };
+}
 const categories = find("#categories");
 const add = find<HTMLFormElement>("#add");
 if (categories) showCategories(categories);
@@ -343,7 +401,7 @@ if (find("#lines")) {
   showBag();
   await returned().catch(console.error);
 }
-if (api && (items.length || find("#lines"))) {
+if (api && (categories || add || find("#lines"))) {
   await loadStock();
   markSoldOut();
   if (add) showAdd(add);

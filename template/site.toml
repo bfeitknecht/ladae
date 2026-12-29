@@ -12,12 +12,20 @@ categories = [
   { de = "Kleider", en = "Clothing" },
 ]
 
+# Free text below the name in the footer. Use \n for a new line.
+footer = { de = "Offen, wenn das Licht brennt", en = "Open when the light is on" }
+
 # The public address of the site.
 # url = "https://shop.example.com"
 
 # Without api, the order is a draft in the buyer's email app. With api, buyers pay
 # online and the stock counts itself. This needs url and the chauf container.
 # api = "https://api.example.com/shop"
+
+# Next to the mail link in the footer: socials, other sites.
+# [[links]]
+# name = "insta"
+# url = "https://instagram.com/example"
 
 [[shipping]]
 name = { de = "Schweiz", en = "Switzerland" }

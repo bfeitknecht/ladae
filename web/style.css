@@ -1,8 +1,10 @@
 /* One size, one weight, no decoration: the pieces are the design.
    A site changes these variables in its own style.css. */
 :root {
-  --ink: black;
-  --paper: white;
+  /* The system of the visitor picks light or dark. */
+  color-scheme: light dark;
+  --ink: light-dark(black, white);
+  --paper: light-dark(white, #111);
   --font: Arial, Helvetica, sans-serif;
   --size: 1.25rem;
   --piece: 17.5rem;
@@ -48,6 +50,8 @@ button,
 select {
   color: inherit;
   font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 button {
   background: none;
@@ -68,7 +72,6 @@ h1:focus-visible {
   outline: none;
 }
 header,
-footer,
 nav,
 #categories {
   display: flex;
@@ -80,13 +83,11 @@ header > #brand {
   margin-right: auto;
 }
 header a,
-footer a,
 .line a {
   text-decoration: none;
 }
 /* Fingers need room. */
 header a,
-footer a,
 #categories button,
 .action {
   display: inline-block;
@@ -95,6 +96,7 @@ footer a,
 a:hover,
 button:not(:disabled):hover,
 .action,
+.link,
 [aria-pressed="true"],
 nav [aria-current] {
   text-decoration: underline;
@@ -125,6 +127,51 @@ img {
   object-fit: contain;
   width: 100%;
   height: 100%;
+}
+/* The tilt of hueremichi.com. */
+.grid a:is(:hover, :focus-visible) img {
+  transform: rotate(5deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid a img {
+    transform: none !important;
+  }
+}
+.intro {
+  padding-top: calc(var(--gap) * 2);
+}
+.text {
+  white-space: pre-line;
+}
+footer p > a {
+  margin-right: 0.5em;
+}
+footer p:first-child > a {
+  margin-right: 0;
+}
+/* The small bag, over the page. */
+#panel {
+  position: fixed;
+  inset: calc(var(--gap) * 4) var(--gap) auto auto;
+  width: min(24rem, 100vw - var(--gap) * 2);
+  max-height: 80vh;
+  margin: 0;
+  padding: var(--gap);
+  overflow: auto;
+  border: 1px solid;
+  color: var(--ink);
+  background: var(--paper);
+}
+#panel ul {
+  margin: 1em 0;
+  padding-left: 1.2em;
+}
+#panel button {
+  min-height: 1.5rem;
+  text-decoration: underline;
+}
+#panel h2:focus-visible {
+  outline: none;
 }
 .sold-out img {
   opacity: 0.35;
@@ -164,9 +211,6 @@ img {
 }
 .order .action {
   width: fit-content;
-}
-.order .text {
-  white-space: pre-line;
 }
 .order p:empty {
   margin: 0;

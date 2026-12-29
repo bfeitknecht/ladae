@@ -20,6 +20,10 @@ const Config = z
     name: text,
     description: Text,
     email: z.email(),
+    /** Next to the mail link in the footer: socials, other sites. */
+    links: z.array(z.strictObject({ name: Text, url: address })).default([]),
+    /** Free text below the name in the footer. */
+    footer: Text.optional(),
     /** The first one is at the root of the site. */
     langs: z
       .array(Lang)
@@ -105,6 +109,8 @@ export type View = {
   description: string;
   categories: Named[];
   shipping: Shipping[];
+  links: (Named & { url: string })[];
+  footer: string;
   items: Item[];
   pages: Page[];
 };
@@ -175,7 +181,14 @@ export function loadManifest(folder: string, { categories, langs }: Config) {
 }
 
 // These are folders of the built site.
-const reserved = ["api", "bag", "items", "health", ...Object.keys(languages)];
+const reserved = [
+  "api",
+  "bag",
+  "items",
+  "health",
+  "static",
+  ...Object.keys(languages),
+];
 
 /** pages/<id>.<lang>.md. Files of a language that is off are left out. */
 function loadPages(dir: string, langs: Lang[], lang: Lang): Page[] {
@@ -262,6 +275,10 @@ export function loadSite(dir: string, { drafts = false } = {}): Site {
         first,
         "site.toml: categories",
       ),
+      links: named(config.links, lang, first, "site.toml: links"),
+      footer: config.footer
+        ? say(config.footer, lang, "site.toml: footer")
+        : "",
       shipping: named(config.shipping, lang, first, "site.toml: shipping"),
       items,
       pages: loadPages(dir, langs, lang),

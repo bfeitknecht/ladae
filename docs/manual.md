@@ -54,12 +54,14 @@ A native speaker has not checked the French and Italian shop texts yet (`src/str
 
 ## Accessibility
 
-The template meets the automatic checks for WCAG 2.2 AA. `just a11y` runs them. These
+The template meets the automatic checks for WCAG 2.2 AA. `just a11y` runs them, and
+`just a11y SITE` checks your site. These
 checks do not find everything. The content is up to you:
 
 - Write an `alt` text for each image. Say what a person sees, in one sentence. Do not start
   with "Image of". The build names the pieces without one.
-- In `style.css`, keep a contrast of 4.5 to 1 between text and background.
+- In `style.css`, keep a contrast of 4.5 to 1 between text and background, in light and
+  in dark.
 - In pages, use `##` headings in order and link texts that make sense alone.
 - Test a new site once with VoiceOver and once with the keyboard only.
 
@@ -101,14 +103,19 @@ the variant name in the first language. For the same reason, keep the first lang
 - `pages/<name>.<lang>.md` starts with `# Title` and gets a link in the header, for
   example `pages/about.de.md`. `pages/legal.<lang>.md` goes in the footer. HTML in these
   files is not filtered.
+- `pages/home.<lang>.md` is special: its title and text go above the pieces on the start page.
+- The files in `static/` go to the site as they are, for example fonts for `style.css`.
+- The footer shows the mail link, `[[links]]`, the name, `footer`, the legal page and the
+  sitemap. `[[links]]` and `footer` in `site.toml` are optional.
 - `pages/legal.*.md` is a draft for a static site in Switzerland. Fill in the `[brackets]`.
   Have it checked by a person who knows the law. A shop with payment needs [more](#privacy).
+- The site is light or dark, as the system of the visitor. Give each color two values.
 - `style.css` in the site comes after the chauf styles. Start with the variables:
 
 ```css
 :root {
-  --ink: #222;
-  --paper: #f4f4f4;
+  --ink: light-dark(#222, #eee);
+  --paper: light-dark(#f4f4f4, #111);
   --font: Georgia, serif;
   --piece: 22rem; /* smallest width of a piece in the grid */
 }

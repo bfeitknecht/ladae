@@ -1,5 +1,5 @@
 // Writes static pages and images. The result works on any static host.
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
 import { catalogue } from "./catalogue";
 import { render } from "./page";
@@ -40,6 +40,10 @@ export async function build(site: Site, out: string) {
     await small(site, `${from}/${file}`, `${to}/small/${file}`);
   }
 
+  // Fonts and other files that style.css or a page uses.
+  if (existsSync(`${site.dir}/static`))
+    cpSync(`${site.dir}/static`, `${out}/static`, { recursive: true });
+
   const own = Bun.file(`${site.dir}/style.css`);
   const style =
     (await Bun.file(`${web}/style.css`).text()) +
@@ -49,9 +53,21 @@ export async function build(site: Site, out: string) {
   await Bun.write(`${out}/shop.js`, code);
   // A new version gets a new address, so no browser keeps the old file.
   const version = Bun.hash(style + code).toString(16);
+  const paths: string[] = [];
   for (const view of site.views)
-    for (const [path, page] of await render(site, view, version))
+    for (const [path, page] of await render(site, view, version)) {
       await Bun.write(`${out}/${path}index.html`, page);
+      if (!path.endsWith("bag/")) paths.push(path);
+    }
+  if (site.config.url)
+    await Bun.write(
+      `${out}/sitemap.xml`,
+      `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${paths.map((path) => `  <url><loc>${site.config.url}/${path}</loc></url>`).join("\n")}
+</urlset>
+`,
+    );
 
   if (site.config.api)
     await Bun.write(`${out}/catalogue.json`, JSON.stringify(catalogue(site)));

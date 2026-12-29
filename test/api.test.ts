@@ -182,7 +182,7 @@ test("a guest buys the last piece", async () => {
     "studio@example.com",
     "ada@example.com",
   ]);
-  expect(mails[1]!.text).toContain("CHF\u00a049.00");
+  expect(mails[1]!.text).toContain("49\u00a0CHF");
   expect(mails[0]!.text).toContain("Weg 1\n8000 Zürich");
 
   // Stripe can send an event twice.

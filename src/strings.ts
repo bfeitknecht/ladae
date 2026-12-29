@@ -30,10 +30,12 @@ const en = {
   shipping: "Shipping",
   total: "Total",
   emailOrder: "Order by email",
-  emailHint:
-    "This opens a draft in your email app. We confirm availability and payment by email.",
-  emailCopy: "No email app? Copy the order and send it to",
-  copy: "Copy the order",
+  mail: "Mail",
+  sitemap: "Sitemap",
+  checkout: "Checkout",
+  /** {copy} is a button, {mail} is a link. */
+  emailOr: "Or {copy} and send it to {mail}.",
+  copy: "copy the order",
   copied: "Copied.",
   order: "Order",
   pay: "Go to payment",
@@ -77,10 +79,11 @@ export const strings: Record<Lang, typeof en> = {
     shipping: "Versand",
     total: "Total",
     emailOrder: "Per E-Mail bestellen",
-    emailHint:
-      "Dein Mailprogramm öffnet einen Entwurf. Wir bestätigen Verfügbarkeit und Zahlung per E-Mail.",
-    emailCopy: "Kein Mailprogramm? Kopiere die Bestellung und sende sie an",
-    copy: "Bestellung kopieren",
+    mail: "Mail",
+    sitemap: "Sitemap",
+    checkout: "Zur Kasse",
+    emailOr: "Oder {copy} und an {mail} senden.",
+    copy: "die Bestellung kopieren",
     copied: "Kopiert.",
     order: "Bestellung",
     pay: "Zur Zahlung",
@@ -122,10 +125,11 @@ export const strings: Record<Lang, typeof en> = {
     shipping: "Livraison",
     total: "Total",
     emailOrder: "Commander par e-mail",
-    emailHint:
-      "Un brouillon s’ouvre dans votre messagerie. Nous confirmons la disponibilité et le paiement par e-mail.",
-    emailCopy: "Pas de messagerie ? Copiez la commande et envoyez-la à",
-    copy: "Copier la commande",
+    mail: "E-mail",
+    sitemap: "Plan du site",
+    checkout: "Commander",
+    emailOr: "Ou {copy} et envoyez-la à {mail}.",
+    copy: "copiez la commande",
     copied: "Copié.",
     order: "Commande",
     pay: "Passer au paiement",
@@ -167,10 +171,11 @@ export const strings: Record<Lang, typeof en> = {
     shipping: "Spedizione",
     total: "Totale",
     emailOrder: "Ordina per e-mail",
-    emailHint:
-      "Si apre una bozza nel tuo programma di posta. Confermiamo disponibilità e pagamento per e-mail.",
-    emailCopy: "Nessun programma di posta? Copia l’ordine e invialo a",
-    copy: "Copia l’ordine",
+    mail: "E-mail",
+    sitemap: "Mappa del sito",
+    checkout: "Alla cassa",
+    emailOr: "Oppure {copy} e invialo a {mail}.",
+    copy: "copia l’ordine",
     copied: "Copiato.",
     order: "Ordine",
     pay: "Vai al pagamento",
@@ -190,8 +195,8 @@ export const strings: Record<Lang, typeof en> = {
   },
 };
 
+/** 10 CHF, 4.50 CHF */
 export const price = (cents: number, lang: Lang) =>
-  new Intl.NumberFormat(`${lang}-CH`, {
-    style: "currency",
-    currency: "CHF",
-  }).format(cents / 100);
+  `${new Intl.NumberFormat(`${lang}-CH`, {
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+  }).format(cents / 100)}\u00a0CHF`;
