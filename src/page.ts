@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 // The HTML. Every piece and text is a real page: it has an address, works
 // without JavaScript, and a screen reader announces its title.
 import { html, raw } from "hono/html";
@@ -58,6 +59,7 @@ export async function render(
   const sells = items.some((item) => item.variants.length);
   const result = new Map<string, string>();
   const url = config.url?.replace(/\/?$/, "/");
+  const icon = existsSync(`${site.dir}/static/favicon.svg`);
 
   async function add(content: Content) {
     const { path, title, image, main } = content;
@@ -113,7 +115,10 @@ export async function render(
                 )
               : ""
           }
-          <link rel="icon" href="data:," />
+          <link
+            rel="icon"
+            href="${icon ? `${root}static/favicon.svg` : "data:,"}"
+          />
           <link rel="stylesheet" href="${root}style.css?${version}" />
           <noscript
             ><style>

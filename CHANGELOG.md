@@ -8,3 +8,4 @@ The version numbers follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - The first version: sites for artists, with or without a shop.
+- `static/favicon.svg` is the icon of the site.

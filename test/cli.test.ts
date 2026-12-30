@@ -147,6 +147,7 @@ test("every language gets its own pages", async () => {
     writeFileSync(`${site}/pages/home.${lang}.md`, "# Hallo Welt\n\nText\n");
   mkdirSync(`${site}/static`);
   writeFileSync(`${site}/static/a.txt`, "a");
+  writeFileSync(`${site}/static/favicon.svg`, "<svg/>");
   const config = `${site}/site.toml`;
   writeFileSync(
     config,
@@ -170,6 +171,9 @@ test("every language gets its own pages", async () => {
   expect(read("")).toContain("Hallo Welt");
   expect(existsSync(`${site}/public/home`)).toBe(false);
   expect(existsSync(`${site}/public/static/a.txt`)).toBe(true);
+  expect(readFileSync(`${site}/public/index.html`, "utf8")).toContain(
+    'href="./static/favicon.svg"',
+  );
 
   // One language less: the pages go, nothing else has to change.
   writeFileSync(

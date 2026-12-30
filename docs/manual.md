@@ -108,6 +108,7 @@ the variant name in the first language. For the same reason, keep the first lang
   start with a title. Without this file, there is no text.
 - `script.js` in the site is optional. It runs on every page. The site must work without it.
 - The files in `static/` go to the site as they are, for example fonts for `style.css`.
+  `static/favicon.svg` is the icon in the browser tab.
 - The footer shows the mail link, `[[links]]`, `footer`, the legal page and the sitemap.
   `[[links]]` and `footer` in `site.toml` are optional. Without `footer`, it shows the name.
 - `pages/legal.*.md` is a draft for a static site in Switzerland. Fill in the `[brackets]`.
