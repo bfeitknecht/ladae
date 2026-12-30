@@ -225,8 +225,10 @@ fieldset {
 legend {
   padding: 0;
 }
-/* A flat square, full when chosen. A border also shows in high contrast mode. */
+/* A square box, with a cross when chosen. */
 input[type="radio"] {
+  --line:
+    transparent calc(50% - 1px), currentColor 0 calc(50% + 1px), transparent 0;
   appearance: none;
   flex: none;
   font: inherit;
@@ -234,10 +236,13 @@ input[type="radio"] {
   height: 0.7em;
   margin: 0;
   border: 1px solid;
+  /* Safari draws it round. */
+  border-radius: 0;
 }
 input[type="radio"]:checked {
-  border-width: 0.35em;
-  background: currentColor;
+  background:
+    linear-gradient(to top right, var(--line)),
+    linear-gradient(to bottom right, var(--line));
 }
 /* The number of pieces: looks like text, with a line to show that you can type. */
 input[type="number"] {
