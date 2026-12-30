@@ -191,9 +191,7 @@ export async function render(
                 ({ name, url }) => html` / <a href="${url}">${name}</a>`,
               )}
             </p>
-            <p class="text">
-              ${config.name}${view.footer ? `\n${view.footer}` : ""}
-            </p>
+            <p class="text">${view.footer || config.name}</p>
             <p>
               ${pages.filter((p) => p.id === "legal").map(link)}
               ${url ? html`<a href="${root}sitemap.xml">${t.sitemap}</a>` : ""}
@@ -366,7 +364,7 @@ export async function render(
         <ul id="lines" role="list"></ul>
         <div class="order">
           <div id="order"></div>
-          <p id="status" role="status"></p>
+          <p id="status" class="hidden" role="status"></p>
           <noscript
             ><a class="action" href="${mailto(config.email, t.order)}"
               >${t.emailOrder}</a

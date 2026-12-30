@@ -12,7 +12,7 @@ categories = [
   { de = "Kleider", en = "Clothing" },
 ]
 
-# Free text below the name in the footer. Use \n for a new line.
+# Text in the footer. Without it, the name of the site. Use \n for a new line.
 footer = { de = "Offen, wenn das Licht brennt", en = "Open when the light is on" }
 
 # The public address of the site.

@@ -19,6 +19,7 @@ const money = (cents: number) => price(cents, lang);
 // (user.github.io/a and /b), so the key has the root of the site.
 const key = `ladae:${new URL(data.root, location.href).pathname}`;
 let left: Record<string, number> = {};
+let chosen = shipping[0];
 let bag: Line[] = JSON.parse(localStorage.getItem(key) ?? "[]");
 
 function save() {
@@ -169,6 +170,9 @@ function showPanel() {
   find("#panel-title")!.focus();
 }
 
+const shippingText = ({ name, cents }: (typeof shipping)[number]) =>
+  cents ? `${name}, ${money(cents)}` : name;
+
 function showBag(message = "") {
   const rows = readBag();
   const lines = find("#lines")!;
@@ -230,14 +234,23 @@ function showBag(message = "") {
     }),
   );
 
-  const select = element("select", { id: "shipping" });
-  for (const s of shipping)
-    select.add(new Option(`${s.name}, ${money(s.cents)}`, s.id));
+  const choices = shipping.map((s) => {
+    const input = element("input", {
+      type: "radio",
+      name: "shipping",
+      checked: s === chosen,
+    });
+    input.onchange = () => {
+      chosen = s;
+      update();
+      say(totals.textContent!);
+    };
+    return element("label", {}, input, shippingText(s));
+  });
   const totals = element("p", { id: "total" });
   const action = element("div");
 
   function update() {
-    const chosen = shipping[select.selectedIndex];
     totals.textContent = `${chosen ? t.total : t.subtotal}: ${money(sum + (chosen?.cents ?? 0))}`;
     if (api) return;
     const text = [
@@ -245,19 +258,9 @@ function showBag(message = "") {
         (r) =>
           `${r.line.quantity} × ${name(r)}: ${money(r.variant.cents * r.line.quantity)}`,
       ),
-      ...(chosen ? [`${t.shipping}: ${select.selectedOptions[0]!.text}`] : []),
+      ...(chosen ? [`${t.shipping}: ${shippingText(chosen)}`] : []),
       totals.textContent,
     ].join("\n");
-    const copy = element("button", {
-      type: "button",
-      className: "link",
-      textContent: t.copy,
-    });
-    copy.onclick = () =>
-      navigator.clipboard.writeText(text).then(
-        () => say(t.copied),
-        () => say(t.failed),
-      );
     action.replaceChildren(
       element(
         "a",
@@ -267,25 +270,8 @@ function showBag(message = "") {
         },
         t.emailOrder,
       ),
-      element(
-        "p",
-        {},
-        ...t.emailOr
-          .split(/(\{\w+\})/)
-          .map((part) =>
-            part === "{copy}"
-              ? copy
-              : part === "{mail}"
-                ? element("a", { href: `mailto:${data.email}` }, data.email)
-                : part,
-          ),
-      ),
     );
   }
-  select.onchange = () => {
-    update();
-    say(totals.textContent!);
-  };
   update();
   if (api) {
     const pay = element("button", {
@@ -295,13 +281,20 @@ function showBag(message = "") {
     });
     pay.onclick = () => {
       pay.disabled = true;
-      void checkout(shipping[select.selectedIndex]!.id);
+      void checkout(chosen!.id);
     };
     action.append(pay, element("p", {}, t.payHint));
   }
   order.replaceChildren(
     ...(shipping.length
-      ? [element("label", { htmlFor: "shipping" }, t.shipping), select]
+      ? [
+          element(
+            "fieldset",
+            { id: "shipping" },
+            element("legend", {}, t.shipping),
+            ...choices,
+          ),
+        ]
       : []),
     totals,
     ...(message ? [element("p", { role: "alert" }, message)] : []),

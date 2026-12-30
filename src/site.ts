@@ -22,7 +22,7 @@ const Config = z
     email: z.email(),
     /** Next to the mail link in the footer: socials, other sites. */
     links: z.array(z.strictObject({ name: Text, url: address })).default([]),
-    /** Free text below the name in the footer. */
+    /** Text in the footer. Without it, the name of the site. */
     footer: Text.optional(),
     /** The first one is at the root of the site. */
     langs: z
