@@ -139,6 +139,18 @@ try {
       (await status()).includes("Bloom tee, S: 2"),
       `Wrong status: ${await status()}`,
     );
+    await tabTo("Quantity");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("3");
+    check(
+      (await focus()).startsWith("Quantity"),
+      "The focus must stay in the number",
+    );
+    await page.keyboard.press("Enter");
+    check(
+      (await status()).includes("Bloom tee, S: 3"),
+      `Wrong status: ${await status()}`,
+    );
     await tabTo("Remove");
     await page.keyboard.press("Enter");
     check(

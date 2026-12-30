@@ -183,8 +183,6 @@ function showBag(message = "") {
     return;
   }
 
-  const sum = rows.reduce((n, r) => n + r.variant.cents * r.line.quantity, 0);
-
   lines.replaceChildren(
     ...rows.map((r) => {
       function change(label: string, sign: string, by: number) {
@@ -196,7 +194,7 @@ function showBag(message = "") {
           id,
         });
         node.onclick = () => {
-          r.line.quantity += by;
+          r.line.quantity = Math.max(0, r.line.quantity + by);
           bag = bag.filter((l) => l.quantity > 0);
           showBag();
           // The list is new: put the focus back, or on the title.
@@ -210,8 +208,35 @@ function showBag(message = "") {
         };
         return node;
       }
+      const most = available(r.item, r.variant);
       const more = change(t.more, "+", 1);
-      more.disabled = r.line.quantity >= available(r.item, r.variant);
+      more.disabled = r.line.quantity >= most;
+      const cost = element(
+        "span",
+        {},
+        money(r.variant.cents * r.line.quantity),
+      );
+      const number = element("input", {
+        type: "number",
+        min: "1",
+        max: String(most),
+        value: String(r.line.quantity),
+        ariaLabel: `${t.quantity}: ${name(r)}`,
+      });
+      // Change the page in place: a new list would lose the focus while typing.
+      number.oninput = () => {
+        const wanted = Math.floor(number.valueAsNumber);
+        if (!(wanted >= 1)) return;
+        r.line.quantity = Math.min(wanted, Math.max(1, most));
+        more.disabled = r.line.quantity >= most;
+        cost.textContent = money(r.variant.cents * r.line.quantity);
+        save();
+        update();
+      };
+      number.onchange = () => {
+        number.value = String(r.line.quantity);
+        say(`${name(r)}: ${r.line.quantity}. ${totals.textContent}`);
+      };
       return element(
         "li",
         { className: "line" },
@@ -224,12 +249,11 @@ function showBag(message = "") {
           "span",
           { className: "quantity" },
           change(t.less, "−", -1),
-          element("span", { className: "hidden" }, `${t.quantity}: `),
-          String(r.line.quantity),
+          number,
           more,
         ),
-        element("span", {}, money(r.variant.cents * r.line.quantity)),
-        change(t.remove, "×", -r.line.quantity),
+        cost,
+        change(t.remove, "×", -Infinity),
       );
     }),
   );
@@ -251,6 +275,7 @@ function showBag(message = "") {
   const action = element("div");
 
   function update() {
+    const sum = rows.reduce((n, r) => n + r.variant.cents * r.line.quantity, 0);
     totals.textContent = `${chosen ? t.total : t.subtotal}: ${money(sum + (chosen?.cents ?? 0))}`;
     if (api) return;
     const text = [
